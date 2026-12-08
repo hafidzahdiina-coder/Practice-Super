@@ -10,13 +10,16 @@ import {
   Eye,
   EyeOff,
   FileText,
+  KeyRound,
   Lightbulb,
+  Lock,
   Maximize2,
   Play,
   Printer,
   RotateCcw,
   ShieldAlert,
   Trash2,
+  Unlock,
   Volume2,
   VolumeX,
   XCircle,
@@ -64,6 +67,17 @@ interface ActiveQuestion extends ObjectiveItem {
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E'];
 const KKM = 78;
 const MAX_VIOLATIONS = 3;
+const DEFAULT_TEACHER_PIN = 'GURU7';
+const TEACHER_PIN_STORAGE_KEY = 'matematika7_teacher_pin_v1';
+
+function loadSavedTeacherPin(): string {
+  try {
+    const saved = localStorage.getItem(TEACHER_PIN_STORAGE_KEY);
+    return saved && saved.trim().length >= 4 ? saved.trim() : DEFAULT_TEACHER_PIN;
+  } catch {
+    return DEFAULT_TEACHER_PIN;
+  }
+}
 
 function prepareQuestions(
   scope: QuizScopeId,
@@ -102,6 +116,16 @@ export default function App() {
   const [bankFilter, setBankFilter] = useState<QuestionBankFilter>('tambahan');
   const [showAllAnswers, setShowAllAnswers] = useState(false);
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+
+  // Teacher-only access gate for answer keys & explanations (always locked on reload)
+  const [isTeacherMode, setIsTeacherMode] = useState(false);
+  const [teacherPin, setTeacherPin] = useState<string>(() => loadSavedTeacherPin());
+  const [showTeacherModal, setShowTeacherModal] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [showPinText, setShowPinText] = useState(false);
+  const [pinError, setPinError] = useState('');
+  const [newPinInput, setNewPinInput] = useState('');
+  const [pinSavedMsg, setPinSavedMsg] = useState('');
 
   // Interactive quiz states
   const [quizPhase, setQuizPhase] = useState<QuizPhase>('setup');
@@ -149,7 +173,67 @@ export default function App() {
     setRevealedIds({});
   };
 
+  const openTeacherModal = () => {
+    soundFX.playPop();
+    setPinInput('');
+    setPinError('');
+    setNewPinInput('');
+    setPinSavedMsg('');
+    setShowTeacherModal(true);
+  };
+
+  const handleTeacherLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    const entered = pinInput.trim();
+    if (!entered) {
+      setPinError('Masukkan PIN Guru terlebih dahulu.');
+      return;
+    }
+    if (entered.toUpperCase() === teacherPin.toUpperCase()) {
+      soundFX.playVictoryFanfare();
+      setIsTeacherMode(true);
+      setPinInput('');
+      setPinError('');
+      setShowTeacherModal(false);
+    } else {
+      soundFX.playSiren();
+      setPinError('PIN Guru tidak cocok. Hubungi guru mata pelajaran.');
+    }
+  };
+
+  const handleTeacherLogout = () => {
+    soundFX.playPop();
+    setIsTeacherMode(false);
+    setShowAllAnswers(false);
+    setRevealedIds({});
+    setShowTeacherModal(false);
+  };
+
+  const handleUpdateTeacherPin = (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextPin = newPinInput.trim();
+    if (nextPin.length < 4) {
+      setPinError('PIN baru minimal 4 karakter.');
+      setPinSavedMsg('');
+      return;
+    }
+    setTeacherPin(nextPin);
+    try {
+      localStorage.setItem(TEACHER_PIN_STORAGE_KEY, nextPin);
+    } catch {
+      // ignore storage errors
+    }
+    setPinError('');
+    setNewPinInput('');
+    setPinSavedMsg('PIN Guru berhasil diperbarui.');
+    soundFX.playTing();
+  };
+
   const toggleRevealOne = (id: string) => {
+    if (!isTeacherMode) {
+      openTeacherModal();
+      return;
+    }
     soundFX.playPop();
     setRevealedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -573,7 +657,7 @@ export default function App() {
                     : 'border-transparent hover:text-sky-700'
                 }`}
               >
-                Materi &amp; Kunci TP
+                Materi &amp; Tugas TP
               </button>
               <button
                 type="button"
@@ -676,7 +760,7 @@ export default function App() {
                 section === 'materi' ? 'bg-sky-600 text-white' : 'bg-sky-50 text-sky-900'
               }`}
             >
-              Materi &amp; Kunci TP
+              Materi &amp; Tugas TP
             </button>
             <button
               type="button"
@@ -720,11 +804,11 @@ export default function App() {
                       Matematika SMP Kelas 7 · Bab 1 Bilangan Bulat · Bab 2 Bilangan Rasional · Bab 3 Rasio
                     </div>
                     <h1 className="font-display text-2xl sm:text-4xl font-bold leading-tight text-white">
-                      Materi Lengkap, Tugas Tambahan &amp; Kunci Jawaban Setiap TP
+                      Materi Lengkap &amp; Tugas Tambahan Setiap TP
                     </h1>
                     <p className="text-sky-100 text-sm sm:text-base max-w-2xl leading-relaxed">
                       Pelajari ringkasan konsep tiap Tujuan Pembelajaran (TP 1.1 – TP 3.3), coba simulator interaktif,
-                      lalu kerjakan Tugas Tambahan lengkap dengan pembahasan langkah demi langkah bersama Oli si Burung Hantu.
+                      lalu kerjakan Tugas Tambahan bersama Oli si Burung Hantu. Kunci jawaban &amp; pembahasan khusus Mode Guru.
                     </p>
                   </div>
                   <div className="flex justify-center">
@@ -825,17 +909,19 @@ export default function App() {
                       <Download className="w-4 h-4" />
                       <span>Unduh Lembar Tugas</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFX.playPop();
-                        downloadTpWorksheetHTML(selectedTp, true);
-                      }}
-                      className="bouncy-btn px-3.5 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                    >
-                      <FileText className="w-4 h-4" />
-                      <span>Unduh Tugas + Kunci</span>
-                    </button>
+                    {isTeacherMode && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundFX.playPop();
+                          downloadTpWorksheetHTML(selectedTp, true);
+                        }}
+                        className="bouncy-btn px-3.5 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      >
+                        <FileText className="w-4 h-4" />
+                        <span>Unduh Tugas + Kunci</span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -912,10 +998,10 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h3 className="font-display font-bold text-xl text-[#082F49]">
-                        Daftar Soal Tugas Tambahan &amp; Kunci Jawaban ({selectedTp.code})
+                        Daftar Soal Tugas Tambahan &amp; Soal Resmi PDF ({selectedTp.code})
                       </h3>
                       <p className="text-xs sm:text-sm text-slate-600">
-                        Tersedia 5 soal Tugas Tambahan baru dan 5 soal asli PDF (Pilihan Ganda &amp; Uraian) beserta pembahasannya.
+                        Tersedia 5 soal Tugas Tambahan baru dan 5 soal asli PDF (Pilihan Ganda &amp; Uraian). Kunci jawaban dan pembahasan hanya dapat diakses di Mode Guru.
                       </p>
                     </div>
 
@@ -956,21 +1042,42 @@ export default function App() {
                         </button>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundFX.playPop();
-                          setShowAllAnswers((v) => !v);
-                        }}
-                        className={`bouncy-btn px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border cursor-pointer whitespace-nowrap ${
-                          showAllAnswers
-                            ? 'bg-teal-600 border-teal-700 text-white'
-                            : 'bg-white border-sky-200 text-sky-900 hover:bg-sky-50'
-                        }`}
-                      >
-                        {showAllAnswers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        <span>{showAllAnswers ? 'Sembunyikan Semua Kunci' : 'Tampilkan Semua Kunci'}</span>
-                      </button>
+                      {isTeacherMode ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundFX.playPop();
+                              setShowAllAnswers((v) => !v);
+                            }}
+                            className={`bouncy-btn px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border cursor-pointer whitespace-nowrap ${
+                              showAllAnswers
+                                ? 'bg-teal-600 border-teal-700 text-white'
+                                : 'bg-white border-sky-200 text-sky-900 hover:bg-sky-50'
+                            }`}
+                          >
+                            {showAllAnswers ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                            <span>{showAllAnswers ? 'Sembunyikan Semua Kunci' : 'Tampilkan Semua Kunci'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={openTeacherModal}
+                            className="bouncy-btn px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border border-teal-300 bg-teal-50 text-teal-900 hover:bg-teal-100 cursor-pointer whitespace-nowrap"
+                          >
+                            <Unlock className="w-4 h-4" />
+                            <span>Mode Guru Aktif</span>
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={openTeacherModal}
+                          className="bouncy-btn px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100 cursor-pointer whitespace-nowrap"
+                        >
+                          <Lock className="w-4 h-4" />
+                          <span>Masuk Mode Guru (Kunci)</span>
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -981,7 +1088,7 @@ export default function App() {
                     </h4>
                     <div className="space-y-3">
                       {displayedPgList.map((q, idx) => {
-                        const isRevealed = showAllAnswers || !!revealedIds[q.uid];
+                        const isRevealed = isTeacherMode && (showAllAnswers || !!revealedIds[q.uid]);
                         return (
                           <div
                             key={q.uid}
@@ -991,13 +1098,24 @@ export default function App() {
                               <span className="font-semibold text-sky-800">
                                 Soal {idx + 1} · {q.numberLabel} · {q.topic}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => toggleRevealOne(q.uid)}
-                                className="no-print text-xs font-bold text-sky-700 hover:underline cursor-pointer"
-                              >
-                                {isRevealed ? 'Tutup Kunci & Pembahasan' : 'Lihat Kunci & Pembahasan'}
-                              </button>
+                              {isTeacherMode ? (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleRevealOne(q.uid)}
+                                  className="no-print text-xs font-bold text-sky-700 hover:underline cursor-pointer"
+                                >
+                                  {isRevealed ? 'Tutup Kunci & Pembahasan' : 'Lihat Kunci & Pembahasan'}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={openTeacherModal}
+                                  className="no-print text-xs font-medium text-slate-400 hover:text-sky-700 inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Lock className="w-3.5 h-3.5" />
+                                  <span>Kunci Khusus Guru</span>
+                                </button>
+                              )}
                             </div>
 
                             <div className="text-sm sm:text-base font-semibold text-[#082F49]">
@@ -1050,7 +1168,7 @@ export default function App() {
                     </h4>
                     <div className="space-y-3">
                       {displayedEssayList.map((e, idx) => {
-                        const isRevealed = showAllAnswers || !!revealedIds[e.id];
+                        const isRevealed = isTeacherMode && (showAllAnswers || !!revealedIds[e.id]);
                         return (
                           <div
                             key={e.id}
@@ -1060,13 +1178,24 @@ export default function App() {
                               <span className="font-semibold text-sky-800">
                                 Uraian {idx + 1} · {e.source === 'pdf' ? 'Soal Resmi PDF' : 'Tugas Tambahan'} (No. {e.number})
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => toggleRevealOne(e.id)}
-                                className="no-print text-xs font-bold text-sky-700 hover:underline cursor-pointer"
-                              >
-                                {isRevealed ? 'Tutup Kunci & Langkah' : 'Lihat Kunci & Langkah'}
-                              </button>
+                              {isTeacherMode ? (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleRevealOne(e.id)}
+                                  className="no-print text-xs font-bold text-sky-700 hover:underline cursor-pointer"
+                                >
+                                  {isRevealed ? 'Tutup Kunci & Langkah' : 'Lihat Kunci & Langkah'}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={openTeacherModal}
+                                  className="no-print text-xs font-medium text-slate-400 hover:text-sky-700 inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Lock className="w-3.5 h-3.5" />
+                                  <span>Kunci Khusus Guru</span>
+                                </button>
+                              )}
                             </div>
 
                             <div className="text-sm sm:text-base font-semibold text-[#082F49]">
@@ -1121,7 +1250,7 @@ export default function App() {
                         </h1>
                         <p className="text-sky-100 text-sm sm:text-base max-w-2xl leading-relaxed">
                           Pilih Tujuan Pembelajaran (TP 1.1 – TP 3.3) atau paket per Bab. Tersedia mode latihan
-                          santai dengan cek pembahasan langsung, maupun mode ujian fokus dengan sertifikat KKM {KKM}.
+                          santai dengan cek ketepatan pilihan, maupun mode ujian fokus dengan sertifikat KKM {KKM}.
                         </p>
                       </div>
                       <div className="flex justify-center">
@@ -1274,7 +1403,7 @@ export default function App() {
                                   : 'bg-white border-sky-200 text-slate-600'
                               }`}
                             >
-                              Mode Latihan (Bebas &amp; Bisa Cek Jawaban)
+                              Mode Latihan (Bebas &amp; Cek Ketepatan Pilihan)
                             </button>
                             <button
                               type="button"
@@ -1316,7 +1445,7 @@ export default function App() {
                         <ul className="space-y-2 text-sm text-slate-700">
                           <li>• Setiap TP berisi soal Pilihan Ganda, Benar/Salah, dan Pilihan Ganda Kompleks.</li>
                           <li>• Target ketuntasan (KKM) adalah <strong>{KKM}</strong>.</li>
-                          <li>• Pada <strong>Mode Latihan</strong>, kamu bisa menekan tombol <em>Cek Jawaban</em> untuk langsung melihat kunci &amp; langkah penyelesaiannya.</li>
+                          <li>• Pada <strong>Mode Latihan</strong>, kamu bisa menekan tombol <em>Periksa Pilihan Saya</em> untuk mengecek apakah jawabanmu sudah tepat (kunci &amp; pembahasan khusus Mode Guru).</li>
                           <li>• Pada <strong>Mode Ujian Fokus</strong>, layar otomatis masuk Fullscreen dengan batas maksimal 3 kali pelanggaran keluar tab.</li>
                         </ul>
                       </div>
@@ -1390,10 +1519,16 @@ export default function App() {
                         let cardTone =
                           'bg-sky-50/40 hover:bg-sky-100/60 border-sky-200 text-slate-800';
                         if (isChecked) {
-                          if (isCorrectOpt) {
-                            cardTone = 'bg-teal-50 border-teal-500 text-teal-950';
-                          } else if (isSelected && !isCorrectOpt) {
-                            cardTone = 'bg-rose-50 border-rose-400 text-rose-900';
+                          if (isTeacherMode) {
+                            if (isCorrectOpt) {
+                              cardTone = 'bg-teal-50 border-teal-500 text-teal-950';
+                            } else if (isSelected && !isCorrectOpt) {
+                              cardTone = 'bg-rose-50 border-rose-400 text-rose-900';
+                            }
+                          } else if (isSelected) {
+                            cardTone = isCorrectOpt
+                              ? 'bg-teal-50 border-teal-500 text-teal-950'
+                              : 'bg-rose-50 border-rose-400 text-rose-900';
                           }
                         } else if (isSelected) {
                           cardTone = 'bg-sky-100 border-sky-500 text-[#082F49]';
@@ -1435,43 +1570,96 @@ export default function App() {
                     </div>
 
                     {/* Instant Check in Practice Mode */}
-                    {playMode === 'latihan' && (
-                      <div className="space-y-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            soundFX.playPop();
-                            setCheckedQuestionIds((prev) => ({
-                              ...prev,
-                              [currentQuestion.uid]: !prev[currentQuestion.uid],
-                            }));
-                          }}
-                          className="bouncy-btn px-4 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-900 text-xs sm:text-sm font-bold cursor-pointer"
-                        >
-                          {checkedQuestionIds[currentQuestion.uid]
-                            ? 'Sembunyikan Pembahasan'
-                            : 'Cek Jawaban & Pembahasan'}
-                        </button>
+                    {playMode === 'latihan' &&
+                      (() => {
+                        const selectedNow = answers[currentQuestion.uid] ?? [];
+                        const isCheckedNow = !!checkedQuestionIds[currentQuestion.uid];
+                        const hasWrongNow = selectedNow.some(
+                          (id) => !currentQuestion.correctOptionIds.includes(id)
+                        );
+                        const isExactRight =
+                          selectedNow.length === currentQuestion.correctOptionIds.length &&
+                          !hasWrongNow;
+                        const isPartialRight =
+                          selectedNow.length > 0 &&
+                          !hasWrongNow &&
+                          selectedNow.length < currentQuestion.correctOptionIds.length;
 
-                        {checkedQuestionIds[currentQuestion.uid] && (
-                          <div className="bg-teal-50/80 border border-teal-200 rounded-2xl p-4 text-xs sm:text-sm text-teal-950 space-y-1">
-                            <div className="font-bold">
-                              Kunci Benar:{' '}
-                              {currentQuestion.correctOptionIds
-                                .map(
-                                  (id) =>
-                                    currentQuestion.options.find((o) => o.id === id)?.text ?? id
-                                )
-                                .join(' | ')}
+                        return (
+                          <div className="space-y-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  soundFX.playPop();
+                                  setCheckedQuestionIds((prev) => ({
+                                    ...prev,
+                                    [currentQuestion.uid]: !prev[currentQuestion.uid],
+                                  }));
+                                }}
+                                className="bouncy-btn px-4 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-900 text-xs sm:text-sm font-bold cursor-pointer"
+                              >
+                                {isCheckedNow
+                                  ? isTeacherMode
+                                    ? 'Sembunyikan Pembahasan'
+                                    : 'Sembunyikan Status'
+                                  : isTeacherMode
+                                  ? 'Cek Jawaban & Pembahasan'
+                                  : 'Periksa Pilihan Saya'}
+                              </button>
+                              {!isTeacherMode && (
+                                <button
+                                  type="button"
+                                  onClick={openTeacherModal}
+                                  className="text-xs font-medium text-slate-400 hover:text-sky-700 inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Lock className="w-3.5 h-3.5" />
+                                  <span>Kunci &amp; Pembahasan Khusus Guru</span>
+                                </button>
+                              )}
                             </div>
-                            <div>
-                              <strong>Pembahasan:</strong>{' '}
-                              <MathText text={currentQuestion.explanation} />
-                            </div>
+
+                            {isCheckedNow &&
+                              (isTeacherMode ? (
+                                <div className="bg-teal-50/80 border border-teal-200 rounded-2xl p-4 text-xs sm:text-sm text-teal-950 space-y-1">
+                                  <div className="font-bold">
+                                    Kunci Benar:{' '}
+                                    {currentQuestion.correctOptionIds
+                                      .map(
+                                        (id) =>
+                                          currentQuestion.options.find((o) => o.id === id)?.text ?? id
+                                      )
+                                      .join(' | ')}
+                                  </div>
+                                  <div>
+                                    <strong>Pembahasan:</strong>{' '}
+                                    <MathText text={currentQuestion.explanation} />
+                                  </div>
+                                </div>
+                              ) : (
+                                <div
+                                  className={`rounded-2xl p-4 text-xs sm:text-sm border ${
+                                    selectedNow.length === 0
+                                      ? 'bg-sky-50 border-sky-200 text-sky-900'
+                                      : isExactRight
+                                      ? 'bg-teal-50 border-teal-200 text-teal-900'
+                                      : isPartialRight
+                                      ? 'bg-amber-50 border-amber-200 text-amber-900'
+                                      : 'bg-rose-50 border-rose-200 text-rose-900'
+                                  }`}
+                                >
+                                  {selectedNow.length === 0
+                                    ? 'Pilih jawaban terlebih dahulu sebelum memeriksa.'
+                                    : isExactRight
+                                    ? 'Pilihan kamu sudah tepat! Lanjutkan ke soal berikutnya.'
+                                    : isPartialRight
+                                    ? `Sebagian pilihan sudah benar. Lengkapi hingga tepat ${currentQuestion.selectCount} pilihan.`
+                                    : 'Pilihan kamu masih belum tepat. Coba periksa kembali langkah hitunganmu ya!'}
+                                </div>
+                              ))}
                           </div>
-                        )}
-                      </div>
-                    )}
+                        );
+                      })()}
 
                     {/* Prev / Next Navigation */}
                     <div className="flex items-center justify-between gap-3 pt-4 border-t border-sky-100">
@@ -1606,8 +1794,10 @@ export default function App() {
                             <p className="text-sky-100 text-sm sm:text-base max-w-xl mx-auto">
                               Selamat {activeRec.studentName}! Kamu meraih skor{' '}
                               <strong className="font-mono-num">{recScore}/100</strong> (
-                              {activeRec.earnedPoints} dari {activeRec.totalQuestions} poin).
-                              Rincian jawaban &amp; pembahasannya tersedia lengkap di bawah ini.
+                              {activeRec.earnedPoints} dari {activeRec.totalQuestions} poin).{' '}
+                              {isTeacherMode
+                                ? 'Rincian jawaban, kunci benar & pembahasannya tersedia lengkap di bawah ini.'
+                                : 'Rincian status jawabanmu tersedia di bawah ini (kunci & pembahasan khusus Guru).'}
                             </p>
                           </div>
 
@@ -1687,8 +1877,9 @@ export default function App() {
                                 : `Skormu ${recScore}, sedikit lagi menuju KKM ${KKM}!`}
                             </h1>
                             <p className="text-slate-600 text-sm sm:text-base max-w-xl mx-auto">
-                              Periksa rincian jawaban dan kunci benar di bawah ini, lalu tekan tombol
-                              kerjakan ulang dengan soal teracak.
+                              {isTeacherMode
+                                ? 'Periksa rincian jawaban dan kunci benar di bawah ini, lalu tekan tombol kerjakan ulang dengan soal teracak.'
+                                : 'Periksa status jawabanmu di bawah ini, lalu tekan tombol kerjakan ulang dengan soal teracak.'}
                             </p>
                           </div>
 
@@ -1721,7 +1912,7 @@ export default function App() {
                           type="button"
                           onClick={() => {
                             soundFX.playPop();
-                            downloadStudentResultHTML(activeRec);
+                            downloadStudentResultHTML(activeRec, isTeacherMode);
                           }}
                           className="bouncy-btn px-5 py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-display font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer"
                         >
@@ -1805,9 +1996,25 @@ export default function App() {
                         </div>
 
                         <div className="space-y-3">
-                          <h4 className="font-display font-bold text-lg text-[#082F49]">
-                            Rincian Jawaban &amp; Kunci Benar ({activeRec.details.length} Soal)
-                          </h4>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h4 className="font-display font-bold text-lg text-[#082F49]">
+                              {isTeacherMode
+                                ? `Rincian Jawaban & Kunci Benar (${activeRec.details.length} Soal)`
+                                : `Rincian Status Jawaban (${activeRec.details.length} Soal)`}
+                            </h4>
+                            <button
+                              type="button"
+                              onClick={openTeacherModal}
+                              className="no-print px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              {isTeacherMode ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                              <span>
+                                {isTeacherMode
+                                  ? 'Mode Guru Aktif'
+                                  : 'Buka Kunci & Pembahasan (Guru)'}
+                              </span>
+                            </button>
+                          </div>
                           <div className="space-y-3">
                             {activeRec.details.map((d) => {
                               const isPerfect = d.status === 'Benar';
@@ -1848,12 +2055,19 @@ export default function App() {
                                       <strong>Jawaban Siswa:</strong>{' '}
                                       <MathText text={d.studentAnswer} />
                                     </div>
-                                    <div className="text-teal-800">
-                                      <strong>Kunci Benar:</strong>{' '}
-                                      <MathText text={d.correctAnswer} />
-                                    </div>
+                                    {isTeacherMode ? (
+                                      <div className="text-teal-800">
+                                        <strong>Kunci Benar:</strong>{' '}
+                                        <MathText text={d.correctAnswer} />
+                                      </div>
+                                    ) : (
+                                      <div className="text-slate-400 inline-flex items-center gap-1">
+                                        <Lock className="w-3 h-3" />
+                                        <span>Kunci &amp; pembahasan khusus Guru</span>
+                                      </div>
+                                    )}
                                   </div>
-                                  {!viewingRecord && matchingQuestion?.explanation && (
+                                  {isTeacherMode && !viewingRecord && matchingQuestion?.explanation && (
                                     <div className="text-xs text-slate-600 pt-1 border-t border-slate-200/70">
                                       <strong>Pembahasan:</strong>{' '}
                                       <MathText text={matchingQuestion.explanation} />
@@ -1913,7 +2127,7 @@ export default function App() {
                             type="button"
                             onClick={() => {
                               soundFX.playPop();
-                              downloadStudentResultHTML(dqRec);
+                              downloadStudentResultHTML(dqRec, isTeacherMode);
                             }}
                             className="bouncy-btn px-5 py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-display font-bold text-base inline-flex items-center gap-2 cursor-pointer"
                           >
@@ -2045,7 +2259,7 @@ export default function App() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => downloadStudentResultHTML(rec)}
+                                onClick={() => downloadStudentResultHTML(rec, isTeacherMode)}
                                 className="text-xs font-bold text-teal-700 hover:underline cursor-pointer"
                               >
                                 Unduh HTML
@@ -2101,6 +2315,153 @@ export default function App() {
               <Maximize2 className="w-5 h-5" />
               <span>Kembali ke Layar Penuh</span>
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== TEACHER MODE PIN MODAL ==================== */}
+      {showTeacherModal && (
+        <div
+          className="fixed inset-0 z-50 bg-[#082F49]/75 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="teacher-modal-title"
+        >
+          <div className="animate-pop bg-white border-2 border-sky-300 rounded-3xl p-6 sm:p-7 max-w-md w-full space-y-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-sky-100 border border-sky-200 flex items-center justify-center text-sky-700 shrink-0">
+                  <KeyRound className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2
+                    id="teacher-modal-title"
+                    className="font-display text-xl font-bold text-[#082F49]"
+                  >
+                    {isTeacherMode ? 'Pengaturan Mode Guru' : 'Akses Khusus Guru'}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {isTeacherMode
+                      ? 'Kunci jawaban & pembahasan saat ini terbuka.'
+                      : 'Masukkan PIN Guru untuk membuka kunci jawaban & pembahasan.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTeacherModal(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                aria-label="Tutup"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            {!isTeacherMode ? (
+              <form onSubmit={handleTeacherLogin} className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="teacher-pin-input"
+                    className="block text-xs font-bold text-slate-700 mb-1.5"
+                  >
+                    PIN Guru
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="teacher-pin-input"
+                      type={showPinText ? 'text' : 'password'}
+                      value={pinInput}
+                      onChange={(e) => {
+                        setPinInput(e.target.value);
+                        if (pinError) setPinError('');
+                      }}
+                      placeholder="Masukkan PIN Guru"
+                      autoFocus
+                      className="w-full px-4 py-3 pr-11 rounded-2xl border border-sky-200 bg-sky-50/40 focus:bg-white focus:border-sky-500 focus:outline-none text-slate-900 font-mono-num font-semibold"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPinText((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sky-700 cursor-pointer"
+                      aria-label={showPinText ? 'Sembunyikan PIN' : 'Lihat PIN'}
+                    >
+                      {showPinText ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  {pinError && (
+                    <p className="mt-1.5 text-xs font-bold text-rose-600">{pinError}</p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowTeacherModal(false)}
+                    className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    className="bouncy-btn px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Unlock className="w-4 h-4" />
+                    <span>Buka Kunci</span>
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-4">
+                <form onSubmit={handleUpdateTeacherPin} className="space-y-3 pt-2 border-t border-sky-100">
+                  <label
+                    htmlFor="new-teacher-pin"
+                    className="block text-xs font-bold text-slate-700"
+                  >
+                    Ubah PIN Guru (minimal 4 karakter)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="new-teacher-pin"
+                      type="text"
+                      value={newPinInput}
+                      onChange={(e) => {
+                        setNewPinInput(e.target.value);
+                        if (pinError) setPinError('');
+                        if (pinSavedMsg) setPinSavedMsg('');
+                      }}
+                      placeholder="PIN baru"
+                      className="flex-1 px-3.5 py-2.5 rounded-xl border border-sky-200 bg-sky-50/40 focus:bg-white focus:border-sky-500 focus:outline-none text-sm font-mono-num font-semibold"
+                    />
+                    <button
+                      type="submit"
+                      className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      Simpan PIN
+                    </button>
+                  </div>
+                  {pinError && <p className="text-xs font-bold text-rose-600">{pinError}</p>}
+                  {pinSavedMsg && <p className="text-xs font-bold text-teal-700">{pinSavedMsg}</p>}
+                </form>
+
+                <div className="flex items-center justify-between gap-2 pt-3 border-t border-sky-100">
+                  <button
+                    type="button"
+                    onClick={handleTeacherLogout}
+                    className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Lock className="w-4 h-4" />
+                    <span>Kunci Kembali (Keluar Mode Guru)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowTeacherModal(false)}
+                    className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold cursor-pointer"
+                  >
+                    Selesai
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -175,7 +175,10 @@ export function downloadTpWorksheetHTML(tp: TpUnit, includeAnswers: boolean): vo
   );
 }
 
-export function downloadStudentResultHTML(record: StudentResultRecord): void {
+export function downloadStudentResultHTML(
+  record: StudentResultRecord,
+  isTeacherMode = false
+): void {
   const safeName =
     record.studentName
       .toLowerCase()
@@ -202,17 +205,22 @@ export function downloadStudentResultHTML(record: StudentResultRecord): void {
           : d.status === 'Sebagian'
           ? '#B45309;background:#FFFBEB'
           : '#BE123C;background:#FFF1F2';
+      const keyCell = isTeacherMode
+        ? `<td style="color:#0F766E;font-weight:600;">${escapeHtml(formatMathPlain(d.correctAnswer))}</td>`
+        : '';
       return `
         <tr>
           <td style="text-align:center;font-weight:700;">${d.no}</td>
           <td>${escapeHtml(d.tpCode)} · ${escapeHtml(d.sourceLabel)}<br><small style="color:#64748B;">${escapeHtml(d.topic)}</small></td>
           <td>${escapeHtml(formatMathPlain(d.prompt || '-'))}</td>
           <td>${escapeHtml(formatMathPlain(d.studentAnswer))}</td>
-          <td style="color:#0F766E;font-weight:600;">${escapeHtml(formatMathPlain(d.correctAnswer))}</td>
+          ${keyCell}
           <td style="text-align:center;"><span style="display:inline-block;padding:4px 10px;border-radius:10px;font-weight:700;font-size:12px;color:${rowColor};">${escapeHtml(d.status)}</span></td>
         </tr>`;
     })
     .join('');
+
+  const keyHeader = isTeacherMode ? '<th style="width:170px;">Kunci Benar</th>' : '';
 
   const html = `<!DOCTYPE html>
 <html lang="id">
@@ -265,7 +273,7 @@ export function downloadStudentResultHTML(record: StudentResultRecord): void {
           <th style="width:160px;">TP &amp; Topik</th>
           <th>Pertanyaan</th>
           <th style="width:170px;">Jawaban Siswa</th>
-          <th style="width:170px;">Kunci Benar</th>
+          ${keyHeader}
           <th style="width:95px;text-align:center;">Status</th>
         </tr>
       </thead>
