@@ -1,5 +1,5 @@
 export type BabNumber = 1 | 2 | 3;
-export type QuestionType = 'pg' | 'pg_kompleks' | 'benar_salah';
+export type QuestionType = 'pg' | 'pg_kompleks' | 'benar_salah' | 'isian_singkat';
 
 export type TpId =
   | 'tp_1_1'
@@ -24,11 +24,20 @@ export interface QuestionOption {
   text: string;
 }
 
+export interface ShortAnswerBlank {
+  label?: string;
+  placeholder: string;
+  acceptedAnswers: string[];
+  unit?: string;
+}
+
 export interface EssayItem {
   id: string;
   number: number;
   source: 'pdf' | 'tambahan';
+  topic?: string;
   prompt: string;
+  blanks: ShortAnswerBlank[];
   answerKey: string;
   explanation: string[];
   graph?: GraphSpec;
@@ -47,6 +56,8 @@ export interface ObjectiveItem {
   prompt: string;
   options: QuestionOption[];
   correctOptionIds: string[];
+  blanks?: ShortAnswerBlank[];
+  answerKeyText?: string;
   explanation: string;
   graph?: GraphSpec;
 }
@@ -198,8 +209,15 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-1-1-4',
         number: 4,
         source: 'pdf',
-        prompt: 'Nyatakan dengan bilangan bulat: (a) untung Rp25.000, (b) rugi Rp10.000, (c) 2 lantai di bawah lantai dasar, (d) 8 °C di atas nol.',
-        answerKey: '+25.000; -10.000; -2; +8',
+        topic: 'Representasi Bilangan Bulat',
+        prompt: 'Nyatakan setiap situasi berikut dengan bilangan bulat yang tepat: (a) untung Rp25.000, (b) rugi Rp10.000, (c) 2 lantai di bawah lantai dasar, (d) 8 °C di atas nol.',
+        blanks: [
+          { label: '(a) Untung Rp25.000', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['+25000', '25000', '+25.000', '25.000'] },
+          { label: '(b) Rugi Rp10.000', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['-10000', '-10.000'] },
+          { label: '(c) 2 lantai di bawah dasar', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['-2'] },
+          { label: '(d) 8 °C di atas nol', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['+8', '8'] },
+        ],
+        answerKey: '(a) +25.000; (b) -10.000; (c) -2; (d) +8',
         explanation: [
           '(a) Untung menyatakan penambahan nilai -> +25.000 (atau 25.000).',
           '(b) Rugi menyatakan pengurangan nilai -> -10.000.',
@@ -211,8 +229,16 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-1-1-5',
         number: 5,
         source: 'pdf',
-        prompt: 'Suhu empat kota pada suatu hari: Tokyo 4 °C, Moskow -12 °C, London 1 °C, Oslo -6 °C. Gambarkan pada garis bilangan, lalu urutkan kota dari yang terdingin.',
-        answerKey: 'Moskow (-12 °C), Oslo (-6 °C), London (1 °C), Tokyo (4 °C)',
+        topic: 'Urutan Suhu Kota',
+        prompt: 'Suhu empat kota pada suatu hari: Tokyo 4 °C, Moskow -12 °C, London 1 °C, Oslo -6 °C. Perhatikan garis bilangan di bawah, lalu tuliskan urutan nama kota dari yang terdingin.',
+        blanks: [
+          {
+            label: 'Urutan kota terdingin ke terhangat',
+            placeholder: 'Pisahkan nama kota dengan koma...',
+            acceptedAnswers: ['moskow, oslo, london, tokyo', 'moskow oslo london tokyo'],
+          },
+        ],
+        answerKey: 'Moskow, Oslo, London, Tokyo',
         graph: { kind: 'numline_tp11_cities' },
         explanation: [
           'Letakkan pada garis bilangan dari kiri ke kanan: -12 (Moskow), -6 (Oslo), 1 (London), 4 (Tokyo).',
@@ -288,7 +314,14 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-1-1-4',
         number: 4,
         source: 'tambahan',
+        topic: 'Representasi Bilangan Bulat',
         prompt: 'Nyatakan dengan bilangan bulat: (a) menyelam 18 m di bawah permukaan laut, (b) menabung Rp50.000, (c) mundur 7 langkah, (d) suhu lemari pendingin 6 °C di bawah nol.',
+        blanks: [
+          { label: '(a) Menyelam 18 m', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['-18'] },
+          { label: '(b) Menabung Rp50.000', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['+50000', '50000', '+50.000', '50.000'] },
+          { label: '(c) Mundur 7 langkah', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['-7'] },
+          { label: '(d) 6 °C di bawah nol', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['-6'] },
+        ],
         answerKey: '(a) -18; (b) +50.000; (c) -7; (d) -6',
         explanation: [
           '(a) Di bawah permukaan laut bernilai negatif: -18.',
@@ -301,8 +334,22 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-1-1-5',
         number: 5,
         source: 'tambahan',
-        prompt: 'Suhu lima kota tercatat: Seoul -5 °C, Reykjavik -11 °C, Jakarta 31 °C, Sapporo -2 °C, Zurich 3 °C. Urutkan kota dari yang paling hangat hingga paling dingin, lalu tentukan selisih suhu antara Jakarta dan Reykjavik.',
-        answerKey: 'Urutan hangat ke dingin: Jakarta, Zurich, Sapporo, Seoul, Reykjavik. Selisih suhu: 42 °C.',
+        topic: 'Urutan & Selisih Suhu',
+        prompt: 'Suhu lima kota tercatat: Seoul -5 °C, Reykjavik -11 °C, Jakarta 31 °C, Sapporo -2 °C, Zurich 3 °C. Isilah: (a) urutan nama kota dari paling hangat hingga paling dingin, (b) selisih suhu Jakarta dan Reykjavik.',
+        blanks: [
+          {
+            label: '(a) Urutan kota paling hangat ke dingin',
+            placeholder: 'Pisahkan nama kota dengan koma...',
+            acceptedAnswers: ['jakarta, zurich, sapporo, seoul, reykjavik', 'jakarta zurich sapporo seoul reykjavik'],
+          },
+          {
+            label: '(b) Selisih suhu Jakarta & Reykjavik',
+            placeholder: 'Tulis angka...',
+            acceptedAnswers: ['42', '42 c', '42 °c'],
+            unit: '°C',
+          },
+        ],
+        answerKey: '(a) Jakarta, Zurich, Sapporo, Seoul, Reykjavik; (b) 42 °C',
         explanation: [
           'Urutan dari bilangan terbesar ke terkecil: 31 > 3 > -2 > -5 > -11.',
           'Jadi urutannya: Jakarta (31 °C), Zurich (3 °C), Sapporo (-2 °C), Seoul (-5 °C), Reykjavik (-11 °C).',
@@ -447,7 +494,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-1-2-4',
         number: 4,
         source: 'pdf',
-        prompt: 'Hitunglah: (a) (-25) + (-17) - (-30)   (b) 14 \\times (-5) : (-7)',
+        topic: 'Operasi Hitung Bulat',
+        prompt: 'Tentukan hasil perhitungan berikut: (a) (-25) + (-17) - (-30)   (b) 14 \\times (-5) : (-7)',
+        blanks: [
+          { label: '(a) Hasil (-25) + (-17) - (-30)', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['-12'] },
+          { label: '(b) Hasil 14 × (-5) : (-7)', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['10', '+10'] },
+        ],
         answerKey: '(a) -12   (b) 10',
         explanation: [
           '(a) (-25) + (-17) - (-30) = -42 + 30 = -12.',
@@ -458,7 +510,11 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-1-2-5',
         number: 5,
         source: 'pdf',
-        prompt: 'Hitunglah: 48 : (-6) + (-4) \\times (-9) - 15',
+        topic: 'Hitung Campuran Bulat',
+        prompt: 'Hasil dari 48 : (-6) + (-4) \\times (-9) - 15 adalah ....',
+        blanks: [
+          { label: 'Hasil akhir', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['13', '+13'] },
+        ],
         answerKey: '13',
         explanation: [
           'Kerjakan pembagian dan perkalian dulu: 48 : (-6) = -8 dan (-4) × (-9) = 36.',
@@ -533,7 +589,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-1-2-4',
         number: 4,
         source: 'tambahan',
-        prompt: 'Hitunglah: (a) (-32) - (-19) + (-8)   (b) (-15) \\times 6 : (-9)',
+        topic: 'Operasi Hitung Bulat',
+        prompt: 'Tentukan hasil perhitungan berikut: (a) (-32) - (-19) + (-8)   (b) (-15) \\times 6 : (-9)',
+        blanks: [
+          { label: '(a) Hasil (-32) - (-19) + (-8)', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['-21'] },
+          { label: '(b) Hasil (-15) × 6 : (-9)', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['10', '+10'] },
+        ],
         answerKey: '(a) -21   (b) 10',
         explanation: [
           '(a) -32 + 19 - 8 = -13 - 8 = -21.',
@@ -544,7 +605,11 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-1-2-5',
         number: 5,
         source: 'tambahan',
-        prompt: 'Hitunglah: 72 : (-8) - (-6) \\times 4 + (-11)',
+        topic: 'Hitung Campuran Bulat',
+        prompt: 'Hasil dari 72 : (-8) - (-6) \\times 4 + (-11) adalah ....',
+        blanks: [
+          { label: 'Hasil akhir', placeholder: 'Tulis bilangan bulat...', acceptedAnswers: ['4', '+4'] },
+        ],
         answerKey: '4',
         explanation: [
           '72 : (-8) = -9.',
@@ -691,7 +756,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-1-3-4',
         number: 4,
         source: 'pdf',
-        prompt: 'Buatlah pohon faktor dari 84 dan 120, lalu tuliskan faktorisasi primanya.',
+        topic: 'Faktorisasi Prima',
+        prompt: 'Tuliskan faktorisasi prima dalam bentuk pangkat untuk bilangan: (a) 84 dan (b) 120.',
+        blanks: [
+          { label: '(a) Faktorisasi prima 84', placeholder: 'Format pangkat, mis. 2^2 x 3 x 5', acceptedAnswers: ['2^2 x 3 x 7', '2^2*3*7', '2 x 2 x 3 x 7', '2*2*3*7'] },
+          { label: '(b) Faktorisasi prima 120', placeholder: 'Format pangkat, mis. 2^2 x 3 x 5', acceptedAnswers: ['2^3 x 3 x 5', '2^3*3*5', '2 x 2 x 2 x 3 x 5', '2*2*2*3*5'] },
+        ],
         answerKey: '84 = 2^{2} × 3 × 7; 120 = 2^{3} × 3 × 5',
         explanation: [
           '84 : 2 = 42, 42 : 2 = 21, 21 : 3 = 7 -> 84 = 2² × 3 × 7.',
@@ -702,7 +772,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-1-3-5',
         number: 5,
         source: 'pdf',
-        prompt: 'Tentukan FPB dan KPK dari 48, 72, dan 120 menggunakan faktorisasi prima.',
+        topic: 'FPB & KPK 3 Bilangan',
+        prompt: 'Tentukan FPB dan KPK dari 48, 72, dan 120.',
+        blanks: [
+          { label: 'FPB', placeholder: 'Tulis bilangan...', acceptedAnswers: ['24'] },
+          { label: 'KPK', placeholder: 'Tulis bilangan...', acceptedAnswers: ['720'] },
+        ],
         answerKey: 'FPB = 24, KPK = 720',
         explanation: [
           '48 = 2⁴ × 3, 72 = 2³ × 3², 120 = 2³ × 3 × 5.',
@@ -778,7 +853,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-1-3-4',
         number: 4,
         source: 'tambahan',
-        prompt: 'Buatlah pohon faktor dari 96 dan 144, lalu tuliskan faktorisasi primanya.',
+        topic: 'Faktorisasi Prima',
+        prompt: 'Tuliskan faktorisasi prima dalam bentuk pangkat untuk bilangan: (a) 96 dan (b) 144.',
+        blanks: [
+          { label: '(a) Faktorisasi prima 96', placeholder: 'Format pangkat, mis. 2^2 x 3', acceptedAnswers: ['2^5 x 3', '2^5*3', '2 x 2 x 2 x 2 x 2 x 3'] },
+          { label: '(b) Faktorisasi prima 144', placeholder: 'Format pangkat, mis. 2^2 x 3^2', acceptedAnswers: ['2^4 x 3^2', '2^4*3^2', '2 x 2 x 2 x 2 x 3 x 3'] },
+        ],
         answerKey: '96 = 2^{5} × 3; 144 = 2^{4} × 3^{2}',
         explanation: [
           '96 = 32 × 3 = 2⁵ × 3.',
@@ -789,7 +869,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-1-3-5',
         number: 5,
         source: 'tambahan',
-        prompt: 'Tentukan FPB dan KPK dari 30, 45, dan 75 menggunakan faktorisasi prima.',
+        topic: 'FPB & KPK 3 Bilangan',
+        prompt: 'Tentukan FPB dan KPK dari 30, 45, dan 75.',
+        blanks: [
+          { label: 'FPB', placeholder: 'Tulis bilangan...', acceptedAnswers: ['15'] },
+          { label: 'KPK', placeholder: 'Tulis bilangan...', acceptedAnswers: ['450'] },
+        ],
         answerKey: 'FPB = 15, KPK = 450',
         explanation: [
           '30 = 2 × 3 × 5; 45 = 3² × 5; 75 = 3 × 5².',
@@ -936,7 +1021,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-1-4-4',
         number: 4,
         source: 'pdf',
-        prompt: 'Lampu A menyala setiap 12 detik, lampu B setiap 15 detik, dan lampu C setiap 20 detik. Ketiganya menyala bersama pukul 19.00.00. Pukul berapa mereka menyala bersama lagi? Berapa kali mereka menyala bersama dalam 5 menit setelah pukul 19.00.00?',
+        topic: 'Soal Cerita KPK',
+        prompt: 'Lampu A menyala setiap 12 detik, lampu B setiap 15 detik, dan lampu C setiap 20 detik. Ketiganya menyala bersama pukul 19.00.00. Isilah: (a) pukul berapa mereka menyala bersama lagi, dan (b) berapa kali mereka menyala bersama dalam 5 menit setelah pukul 19.00.00.',
+        blanks: [
+          { label: '(a) Pukul menyala lagi', placeholder: 'Format jam, mis. 19.00.00', acceptedAnswers: ['19.01.00', '19:01:00', '19.01', '19:01'] },
+          { label: '(b) Banyak menyala dalam 5 menit', placeholder: 'Tulis angka...', acceptedAnswers: ['5', '5 kali'], unit: 'kali' },
+        ],
         answerKey: 'Pukul 19.01.00; 5 kali',
         explanation: [
           'KPK(12, 15, 20): 12 = 2² × 3, 15 = 3 × 5, 20 = 2² × 5 -> KPK = 2² × 3 × 5 = 60 detik = 1 menit.',
@@ -948,7 +1038,14 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-1-4-5',
         number: 5,
         source: 'pdf',
-        prompt: 'Tersedia 72 apel, 96 jeruk, dan 120 salak. Semua buah dimasukkan ke keranjang dengan isi tiap jenis sama banyak. Berapa keranjang terbanyak yang dapat dibuat, dan berapa isi tiap jenis buah per keranjang?',
+        topic: 'Soal Cerita FPB',
+        prompt: 'Tersedia 72 apel, 96 jeruk, dan 120 salak. Semua buah dimasukkan ke keranjang dengan isi tiap jenis sama banyak. Isilah: (a) keranjang terbanyak yang dapat dibuat, dan isi tiap keranjang untuk (b) apel, (c) jeruk, (d) salak.',
+        blanks: [
+          { label: '(a) Keranjang terbanyak', placeholder: 'Tulis angka...', acceptedAnswers: ['24', '24 keranjang'], unit: 'keranjang' },
+          { label: '(b) Apel per keranjang', placeholder: 'Tulis angka...', acceptedAnswers: ['3', '3 apel'], unit: 'apel' },
+          { label: '(c) Jeruk per keranjang', placeholder: 'Tulis angka...', acceptedAnswers: ['4', '4 jeruk'], unit: 'jeruk' },
+          { label: '(d) Salak per keranjang', placeholder: 'Tulis angka...', acceptedAnswers: ['5', '5 salak'], unit: 'salak' },
+        ],
         answerKey: '24 keranjang: 3 apel, 4 jeruk, 5 salak',
         explanation: [
           '72 = 2³ × 3², 96 = 2⁵ × 3, 120 = 2³ × 3 × 5 -> FPB = 2³ × 3 = 24 keranjang.',
@@ -1023,7 +1120,11 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-1-4-4',
         number: 4,
         source: 'tambahan',
-        prompt: 'Kapal patroli A berlayar ke pulau karang setiap 8 hari sekali, sedangkan kapal patroli B setiap 12 hari sekali. Jika keduanya berangkat bersama pada tanggal 3 Maret, pada tanggal berapa mereka berangkat bersama lagi?',
+        topic: 'Soal Cerita KPK',
+        prompt: 'Kapal patroli A berlayar ke pulau karang setiap 8 hari sekali, sedangkan kapal patroli B setiap 12 hari sekali. Jika keduanya berangkat bersama pada tanggal 3 Maret, mereka berangkat bersama lagi pada tanggal ....',
+        blanks: [
+          { label: 'Tanggal berangkat bersama lagi', placeholder: 'Contoh: 10 Maret', acceptedAnswers: ['27 maret'] },
+        ],
         answerKey: '27 Maret',
         explanation: [
           '8 = 2³ dan 12 = 2² × 3 -> KPK(8, 12) = 2³ × 3 = 24 hari.',
@@ -1034,7 +1135,14 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-1-4-5',
         number: 5,
         source: 'tambahan',
-        prompt: 'Panitia bakti sosial menyiapkan 60 buku tulis, 84 pensil, dan 108 penghapus untuk dibagikan ke dalam paket alat tulis dengan jumlah isi tiap jenis sama banyak. Berapa paket terbanyak yang dapat dibuat dan berapa isi masing-masing barang per paket?',
+        topic: 'Soal Cerita FPB',
+        prompt: 'Panitia bakti sosial menyiapkan 60 buku tulis, 84 pensil, dan 108 penghapus untuk dibagikan ke dalam paket alat tulis dengan jumlah isi tiap jenis sama banyak. Isilah: (a) paket terbanyak yang dapat dibuat, dan isi per paket untuk (b) buku tulis, (c) pensil, (d) penghapus.',
+        blanks: [
+          { label: '(a) Paket terbanyak', placeholder: 'Tulis angka...', acceptedAnswers: ['12', '12 paket'], unit: 'paket' },
+          { label: '(b) Buku tulis per paket', placeholder: 'Tulis angka...', acceptedAnswers: ['5'], unit: 'buku' },
+          { label: '(c) Pensil per paket', placeholder: 'Tulis angka...', acceptedAnswers: ['7'], unit: 'pensil' },
+          { label: '(d) Penghapus per paket', placeholder: 'Tulis angka...', acceptedAnswers: ['9'], unit: 'penghapus' },
+        ],
         answerKey: '12 paket; masing-masing berisi 5 buku tulis, 7 pensil, dan 9 penghapus',
         explanation: [
           '60 = 2² × 3 × 5; 84 = 2² × 3 × 7; 108 = 2² × 3³ -> FPB = 2² × 3 = 12 paket.',
@@ -1182,7 +1290,15 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-2-1-4',
         number: 4,
         source: 'pdf',
-        prompt: 'Kelompokkan bilangan berikut menjadi bilangan bulat, pecahan biasa, pecahan campuran, desimal, dan persen: -5; \\frac{3}{4}; 0; 1,25; 2\\frac{1}{2}; 40%; 0,666....',
+        topic: 'Klasifikasi Bilangan Rasional',
+        prompt: 'Kelompokkan bilangan berikut ke dalam jenis yang sesuai: -5; \\frac{3}{4}; 0; 1,25; 2\\frac{1}{2}; 40%; 0,666....',
+        blanks: [
+          { label: 'Bilangan bulat', placeholder: 'Pisahkan dengan koma...', acceptedAnswers: ['-5, 0', '-5 dan 0', '0, -5', '-5; 0'] },
+          { label: 'Pecahan biasa', placeholder: 'Format a/b', acceptedAnswers: ['3/4'] },
+          { label: 'Pecahan campuran', placeholder: 'Contoh: 1 1/2', acceptedAnswers: ['2 1/2'] },
+          { label: 'Desimal', placeholder: 'Pisahkan dengan koma...', acceptedAnswers: ['1,25, 0,666...', '1,25 dan 0,666...', '1,25; 0,666...', '1,25, 0,666'] },
+          { label: 'Persen', placeholder: 'Contoh: 10%', acceptedAnswers: ['40%'] },
+        ],
         answerKey: 'Bulat: -5, 0 | Pecahan biasa: \\frac{3}{4} | Campuran: 2\\frac{1}{2} | Desimal: 1,25 dan 0,666... | Persen: 40%',
         explanation: [
           'Bilangan bulat: -5 dan 0.',
@@ -1196,7 +1312,13 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-2-1-5',
         number: 5,
         source: 'pdf',
-        prompt: 'Tunjukkan bahwa -7; 0,2; dan 1\\frac{1}{3} termasuk bilangan rasional dengan menuliskannya dalam bentuk \\frac{a}{b}.',
+        topic: 'Menulis Bentuk a/b',
+        prompt: 'Tuliskan bilangan berikut dalam bentuk pecahan \\frac{a}{b} paling sederhana: (a) -7, (b) 0,2, dan (c) 1\\frac{1}{3}.',
+        blanks: [
+          { label: '(a) Bentuk a/b dari -7', placeholder: 'Format a/b', acceptedAnswers: ['-7/1'] },
+          { label: '(b) Bentuk a/b dari 0,2', placeholder: 'Format a/b', acceptedAnswers: ['1/5', '2/10'] },
+          { label: '(c) Bentuk a/b dari 1 1/3', placeholder: 'Format a/b', acceptedAnswers: ['4/3'] },
+        ],
         answerKey: '-\\frac{7}{1}; \\frac{1}{5} (atau \\frac{2}{10}); \\frac{4}{3}',
         explanation: [
           '-7 = -\\frac{7}{1} (a = -7, b = 1).',
@@ -1272,7 +1394,15 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-2-1-4',
         number: 4,
         source: 'tambahan',
-        prompt: 'Kelompokkan bilangan berikut menjadi bilangan bulat, pecahan biasa, pecahan campuran, desimal, dan persen: -12; \\frac{5}{8}; 18%; 3\\frac{1}{4}; 0,875; 7; 1,333....',
+        topic: 'Klasifikasi Bilangan Rasional',
+        prompt: 'Kelompokkan bilangan berikut ke dalam jenis yang sesuai: -12; \\frac{5}{8}; 18%; 3\\frac{1}{4}; 0,875; 7; 1,333....',
+        blanks: [
+          { label: 'Bilangan bulat', placeholder: 'Pisahkan dengan koma...', acceptedAnswers: ['-12, 7', '-12 dan 7', '7, -12', '-12; 7'] },
+          { label: 'Pecahan biasa', placeholder: 'Format a/b', acceptedAnswers: ['5/8'] },
+          { label: 'Pecahan campuran', placeholder: 'Contoh: 1 1/2', acceptedAnswers: ['3 1/4'] },
+          { label: 'Desimal', placeholder: 'Pisahkan dengan koma...', acceptedAnswers: ['0,875, 1,333...', '0,875 dan 1,333...', '0,875; 1,333...', '0,875, 1,333'] },
+          { label: 'Persen', placeholder: 'Contoh: 10%', acceptedAnswers: ['18%'] },
+        ],
         answerKey: 'Bulat: -12, 7 | Pecahan biasa: \\frac{5}{8} | Campuran: 3\\frac{1}{4} | Desimal: 0,875 dan 1,333... | Persen: 18%',
         explanation: [
           'Bilangan bulat: -12 dan 7.',
@@ -1286,7 +1416,13 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-2-1-5',
         number: 5,
         source: 'tambahan',
-        prompt: 'Tunjukkan bahwa -4; 0,75; dan 2\\frac{3}{8} adalah bilangan rasional dengan menuliskannya dalam bentuk \\frac{a}{b}.',
+        topic: 'Menulis Bentuk a/b',
+        prompt: 'Tuliskan bilangan berikut dalam bentuk pecahan \\frac{a}{b} paling sederhana: (a) -4, (b) 0,75, dan (c) 2\\frac{3}{8}.',
+        blanks: [
+          { label: '(a) Bentuk a/b dari -4', placeholder: 'Format a/b', acceptedAnswers: ['-4/1'] },
+          { label: '(b) Bentuk a/b dari 0,75', placeholder: 'Format a/b', acceptedAnswers: ['3/4', '75/100'] },
+          { label: '(c) Bentuk a/b dari 2 3/8', placeholder: 'Format a/b', acceptedAnswers: ['19/8'] },
+        ],
         answerKey: '-\\frac{4}{1}; \\frac{3}{4} (atau \\frac{75}{100}); \\frac{19}{8}',
         explanation: [
           '-4 = -\\frac{4}{1}.',
@@ -1432,7 +1568,14 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-2-2-4',
         number: 4,
         source: 'pdf',
-        prompt: '(a) Ubah \\frac{7}{20} ke bentuk desimal dan persen. (b) Ubah 45% ke bentuk pecahan paling sederhana dan desimal.',
+        topic: 'Konversi Pecahan, Desimal & Persen',
+        prompt: 'Ubahlah bentuk bilangan berikut: (a) \\frac{7}{20} ke bentuk desimal dan persen, (b) 45% ke bentuk pecahan paling sederhana dan desimal.',
+        blanks: [
+          { label: '(a1) Desimal dari 7/20', placeholder: 'Contoh: 0,25', acceptedAnswers: ['0,35', '0.35'] },
+          { label: '(a2) Persen dari 7/20', placeholder: 'Tulis angka...', acceptedAnswers: ['35%', '35'], unit: '%' },
+          { label: '(b1) Pecahan sederhana 45%', placeholder: 'Format a/b', acceptedAnswers: ['9/20'] },
+          { label: '(b2) Desimal dari 45%', placeholder: 'Contoh: 0,25', acceptedAnswers: ['0,45', '0.45'] },
+        ],
         answerKey: '(a) 0,35 dan 35%   (b) \\frac{9}{20} dan 0,45',
         explanation: [
           '(a) \\frac{7}{20} = \\frac{7 × 5}{20 × 5} = \\frac{35}{100} = 0,35 dan 35%.',
@@ -1443,7 +1586,11 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-2-2-5',
         number: 5,
         source: 'pdf',
-        prompt: 'Urutkan dari yang terkecil: 0,7; \\frac{3}{4}; 65%; \\frac{2}{3}. Jelaskan caramu.',
+        topic: 'Mengurutkan Bilangan Rasional',
+        prompt: 'Urutkan bilangan berikut dari yang terkecil ke terbesar: 0,7; \\frac{3}{4}; 65%; \\frac{2}{3}.',
+        blanks: [
+          { label: 'Urutan terkecil ke terbesar', placeholder: 'Pisahkan dengan tanda ; mis. 20%; 1/4; 0,5', acceptedAnswers: ['65%; 2/3; 0,7; 3/4', '65%, 2/3, 0,7, 3/4'] },
+        ],
         answerKey: '65%; \\frac{2}{3}; 0,7; \\frac{3}{4}',
         explanation: [
           'Ubah ke desimal: 65% = 0,65; \\frac{2}{3} ≈ 0,667; 0,7 = 0,70; \\frac{3}{4} = 0,75.',
@@ -1519,7 +1666,14 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-2-2-4',
         number: 4,
         source: 'tambahan',
-        prompt: '(a) Ubah \\frac{9}{40} menjadi bentuk desimal dan persen. (b) Ubah 64% menjadi pecahan paling sederhana dan desimal.',
+        topic: 'Konversi Pecahan, Desimal & Persen',
+        prompt: 'Ubahlah bentuk bilangan berikut: (a) \\frac{9}{40} ke bentuk desimal dan persen, (b) 64% ke bentuk pecahan paling sederhana dan desimal.',
+        blanks: [
+          { label: '(a1) Desimal dari 9/40', placeholder: 'Contoh: 0,125', acceptedAnswers: ['0,225', '0.225'] },
+          { label: '(a2) Persen dari 9/40', placeholder: 'Tulis angka...', acceptedAnswers: ['22,5%', '22.5%', '22,5', '22.5'], unit: '%' },
+          { label: '(b1) Pecahan sederhana 64%', placeholder: 'Format a/b', acceptedAnswers: ['16/25'] },
+          { label: '(b2) Desimal dari 64%', placeholder: 'Contoh: 0,25', acceptedAnswers: ['0,64', '0.64'] },
+        ],
         answerKey: '(a) 0,225 dan 22,5%   (b) \\frac{16}{25} dan 0,64',
         explanation: [
           '(a) 9 : 40 = 0,225. Dalam persen: 0,225 × 100% = 22,5%.',
@@ -1530,7 +1684,11 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-2-2-5',
         number: 5,
         source: 'tambahan',
-        prompt: 'Urutkan dari yang terbesar ke terkecil: 0,58; \\frac{3}{5}; 55%; \\frac{5}{8}. Jelaskan caramu.',
+        topic: 'Mengurutkan Bilangan Rasional',
+        prompt: 'Urutkan bilangan berikut dari yang terbesar ke terkecil: 0,58; \\frac{3}{5}; 55%; \\frac{5}{8}.',
+        blanks: [
+          { label: 'Urutan terbesar ke terkecil', placeholder: 'Pisahkan dengan tanda ; mis. 3/4; 0,6; 50%', acceptedAnswers: ['5/8; 3/5; 0,58; 55%', '5/8, 3/5, 0,58, 55%'] },
+        ],
         answerKey: '\\frac{5}{8}; \\frac{3}{5}; 0,58; 55%',
         explanation: [
           'Ubah ke desimal: \\frac{5}{8} = 0,625; \\frac{3}{5} = 0,60; 0,58; 55% = 0,55.',
@@ -1676,7 +1834,11 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-2-3-4',
         number: 4,
         source: 'pdf',
-        prompt: 'Ibu memiliki 3\\frac{1}{2} kg tepung. Sebanyak 1\\frac{3}{4} kg digunakan untuk membuat kue, lalu Ibu membeli lagi 2\\frac{1}{4} kg. Berapa kg tepung Ibu sekarang?',
+        topic: 'Soal Cerita Pecahan',
+        prompt: 'Ibu memiliki 3\\frac{1}{2} kg tepung. Sebanyak 1\\frac{3}{4} kg digunakan untuk membuat kue, lalu Ibu membeli lagi 2\\frac{1}{4} kg. Banyak tepung Ibu sekarang adalah ... kg.',
+        blanks: [
+          { label: 'Banyak tepung Ibu sekarang', placeholder: 'Tulis angka...', acceptedAnswers: ['4', '4 kg'], unit: 'kg' },
+        ],
         answerKey: '4 kg',
         explanation: [
           '3\\frac{1}{2} - 1\\frac{3}{4} + 2\\frac{1}{4} = \\frac{7}{2} - \\frac{7}{4} + \\frac{9}{4}.',
@@ -1687,7 +1849,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-2-3-5',
         number: 5,
         source: 'pdf',
-        prompt: 'Harga sebuah tas Rp200.000 dan mendapat diskon 25%. Dina membayar dengan dua lembar uang Rp100.000. Berapa uang kembaliannya?',
+        topic: 'Diskon & Kembalian',
+        prompt: 'Harga sebuah tas Rp200.000 dan mendapat diskon 25%. Dina membayar dengan dua lembar uang Rp100.000. Isilah: (a) harga tas setelah diskon, (b) uang kembalian Dina.',
+        blanks: [
+          { label: '(a) Harga setelah diskon', placeholder: 'Tulis nominal...', acceptedAnswers: ['150000', '150.000', 'rp150000', 'rp150.000'], unit: 'Rp' },
+          { label: '(b) Uang kembalian', placeholder: 'Tulis nominal...', acceptedAnswers: ['50000', '50.000', 'rp50000', 'rp50.000'], unit: 'Rp' },
+        ],
         answerKey: 'Harga bayar Rp150.000, kembalian Rp50.000',
         explanation: [
           'Diskon = 25% × Rp200.000 = Rp50.000.',
@@ -1763,7 +1930,11 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-2-3-4',
         number: 4,
         source: 'tambahan',
-        prompt: 'Sebuah tangki air terisi 4\\frac{3}{4} liter air. Sebanyak 2\\frac{1}{2} liter dipakai menyiram tanaman, lalu diisi kembali 3\\frac{1}{4} liter. Berapa liter air di tangki sekarang?',
+        topic: 'Soal Cerita Pecahan',
+        prompt: 'Sebuah tangki air terisi 4\\frac{3}{4} liter air. Sebanyak 2\\frac{1}{2} liter dipakai menyiram tanaman, lalu diisi kembali 3\\frac{1}{4} liter. Banyak air di tangki sekarang adalah ... liter.',
+        blanks: [
+          { label: 'Banyak air di tangki sekarang', placeholder: 'Contoh: 2 1/2 atau 2,5', acceptedAnswers: ['5 1/2', '5,5', '5.5', '11/2', '5 1/2 liter', '5,5 liter'], unit: 'liter' },
+        ],
         answerKey: '5\\frac{1}{2} liter (atau 5,5 liter)',
         explanation: [
           '4\\frac{3}{4} - 2\\frac{1}{2} + 3\\frac{1}{4} = \\frac{19}{4} - \\frac{10}{4} + \\frac{13}{4}.',
@@ -1774,7 +1945,11 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-2-3-5',
         number: 5,
         source: 'tambahan',
-        prompt: 'Harga sepasang sepatu Rp320.000 dan sedang diskon 15%. Jika Andi membayar dengan uang Rp300.000, berapa uang kembaliannya?',
+        topic: 'Diskon & Kembalian',
+        prompt: 'Harga sepasang sepatu Rp320.000 dan sedang diskon 15%. Jika Andi membayar dengan uang Rp300.000, besar uang kembaliannya adalah ....',
+        blanks: [
+          { label: 'Uang kembalian', placeholder: 'Tulis nominal...', acceptedAnswers: ['28000', '28.000', 'rp28000', 'rp28.000'], unit: 'Rp' },
+        ],
         answerKey: 'Rp28.000',
         explanation: [
           'Diskon = 15% × Rp320.000 = Rp48.000.',
@@ -1920,7 +2095,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-2-4-4',
         number: 4,
         source: 'pdf',
+        topic: 'Menulis Notasi Ilmiah',
         prompt: 'Tuliskan dalam notasi ilmiah: (a) 150.000.000   (b) 0,000025',
+        blanks: [
+          { label: '(a) Notasi ilmiah 150.000.000', placeholder: 'Format: a x 10^n', acceptedAnswers: ['1,5 x 10^8', '1.5 x 10^8', '1,5*10^8'] },
+          { label: '(b) Notasi ilmiah 0,000025', placeholder: 'Format: a x 10^-n', acceptedAnswers: ['2,5 x 10^-5', '2.5 x 10^-5', '2,5*10^-5'] },
+        ],
         answerKey: '(a) 1,5 × 10^{8}   (b) 2,5 × 10^{-5}',
         explanation: [
           '(a) Koma digeser 8 langkah ke kiri -> 1,5 × 10^{8}.',
@@ -1931,7 +2111,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-2-4-5',
         number: 5,
         source: 'pdf',
-        prompt: 'Tuliskan dalam bentuk biasa: (a) 9,3 \\times 10^{6}   (b) 7,04 \\times 10^{-4}',
+        topic: 'Mengubah ke Bilangan Biasa',
+        prompt: 'Tuliskan dalam bentuk bilangan biasa: (a) 9,3 \\times 10^{6}   (b) 7,04 \\times 10^{-4}',
+        blanks: [
+          { label: '(a) Bentuk biasa 9,3 × 10⁶', placeholder: 'Tulis bilangan biasa...', acceptedAnswers: ['9300000', '9.300.000'] },
+          { label: '(b) Bentuk biasa 7,04 × 10⁻⁴', placeholder: 'Tulis bilangan desimal...', acceptedAnswers: ['0,000704', '0.000704'] },
+        ],
         answerKey: '(a) 9.300.000   (b) 0,000704',
         explanation: [
           '(a) 9,3 × 1.000.000 = 9.300.000.',
@@ -2006,7 +2191,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-2-4-4',
         number: 4,
         source: 'tambahan',
+        topic: 'Notasi Ilmiah Kontekstual',
         prompt: 'Tuliskan dalam notasi ilmiah: (a) jarak rata-rata Bumi ke Bulan 384.000 km   (b) ketebalan selembar kertas 0,000095 m',
+        blanks: [
+          { label: '(a) Notasi ilmiah 384.000', placeholder: 'Format: a x 10^n', acceptedAnswers: ['3,84 x 10^5', '3.84 x 10^5', '3,84 x 10^5 km'], unit: 'km' },
+          { label: '(b) Notasi ilmiah 0,000095', placeholder: 'Format: a x 10^-n', acceptedAnswers: ['9,5 x 10^-5', '9.5 x 10^-5', '9,5 x 10^-5 m'], unit: 'm' },
+        ],
         answerKey: '(a) 3,84 × 10^{5} km   (b) 9,5 × 10^{-5} m',
         explanation: [
           '(a) 384.000 = 3,84 × 100.000 = 3,84 × 10^{5} km.',
@@ -2017,7 +2207,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-2-4-5',
         number: 5,
         source: 'tambahan',
+        topic: 'Mengubah ke Bilangan Biasa',
         prompt: 'Nyatakan dalam bentuk bilangan biasa: (a) 2,75 \\times 10^{7}   (b) 6,1 \\times 10^{-5}',
+        blanks: [
+          { label: '(a) Bentuk biasa 2,75 × 10⁷', placeholder: 'Tulis bilangan biasa...', acceptedAnswers: ['27500000', '27.500.000'] },
+          { label: '(b) Bentuk biasa 6,1 × 10⁻⁵', placeholder: 'Tulis bilangan desimal...', acceptedAnswers: ['0,000061', '0.000061'] },
+        ],
         answerKey: '(a) 27.500.000   (b) 0,000061',
         explanation: [
           '(a) 2,75 × 10.000.000 = 27.500.000.',
@@ -2166,8 +2361,14 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-3-1-4',
         number: 4,
         source: 'pdf',
-        prompt: 'Rani mencampur 1 gelas sirup dengan 4 gelas air. Nyatakan rasio sirup terhadap air dalam bentuk a : b, pecahan, dan persen. Jelaskan maknanya.',
-        answerKey: '1 : 4; \\frac{1}{4}; 25%. Setiap 1 gelas sirup dicampur 4 gelas air.',
+        topic: 'Tiga Bentuk Rasio',
+        prompt: 'Rani mencampur 1 gelas sirup dengan 4 gelas air. Nyatakan rasio sirup terhadap air dalam bentuk: (a) a : b, (b) pecahan, dan (c) persen.',
+        blanks: [
+          { label: '(a) Bentuk a : b', placeholder: 'Format a : b', acceptedAnswers: ['1:4', '1 : 4'] },
+          { label: '(b) Bentuk pecahan', placeholder: 'Format a/b', acceptedAnswers: ['1/4'] },
+          { label: '(c) Bentuk persen', placeholder: 'Tulis angka...', acceptedAnswers: ['25%', '25'], unit: '%' },
+        ],
+        answerKey: '1 : 4; \\frac{1}{4}; 25%',
         explanation: [
           'Bentuk a : b adalah 1 : 4.',
           'Bentuk pecahan adalah \\frac{1}{4}.',
@@ -2179,8 +2380,13 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-3-1-5',
         number: 5,
         source: 'pdf',
-        prompt: 'Di tempat parkir ada 15 motor dan 10 mobil. Tentukan rasio motor terhadap mobil dan rasio mobil terhadap seluruh kendaraan, lalu jelaskan perbedaannya.',
-        answerKey: 'Motor terhadap mobil 3 : 2 (antarbagian); mobil terhadap seluruh kendaraan 2 : 5 (bagian terhadap keseluruhan).',
+        topic: 'Antarbagian vs Keseluruhan',
+        prompt: 'Di tempat parkir ada 15 motor dan 10 mobil. Tentukan bentuk paling sederhana dari: (a) rasio motor terhadap mobil, dan (b) rasio mobil terhadap seluruh kendaraan.',
+        blanks: [
+          { label: '(a) Rasio motor : mobil', placeholder: 'Format a : b', acceptedAnswers: ['3:2', '3 : 2'] },
+          { label: '(b) Rasio mobil : seluruh kendaraan', placeholder: 'Format a : b', acceptedAnswers: ['2:5', '2 : 5'] },
+        ],
+        answerKey: 'Motor terhadap mobil = 3 : 2; mobil terhadap seluruh kendaraan = 2 : 5',
         explanation: [
           'Motor : mobil = 15 : 10 = 3 : 2 (perbandingan antarbagian).',
           'Total kendaraan = 15 + 10 = 25. Mobil : seluruh kendaraan = 10 : 25 = 2 : 5 (perbandingan bagian terhadap keseluruhan).',
@@ -2254,8 +2460,14 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-3-1-4',
         number: 4,
         source: 'tambahan',
-        prompt: 'Ibu membuat adonan kue menggunakan 2 gelas gula dan 5 gelas tepung. Nyatakan rasio gula terhadap tepung dalam bentuk a : b, pecahan, dan persen, lalu jelaskan maknanya.',
-        answerKey: '2 : 5; \\frac{2}{5}; 40%. Setiap 2 gelas gula dipadukan dengan 5 gelas tepung.',
+        topic: 'Tiga Bentuk Rasio',
+        prompt: 'Ibu membuat adonan kue menggunakan 2 gelas gula dan 5 gelas tepung. Nyatakan rasio gula terhadap tepung dalam bentuk: (a) a : b, (b) pecahan, dan (c) persen.',
+        blanks: [
+          { label: '(a) Bentuk a : b', placeholder: 'Format a : b', acceptedAnswers: ['2:5', '2 : 5'] },
+          { label: '(b) Bentuk pecahan', placeholder: 'Format a/b', acceptedAnswers: ['2/5'] },
+          { label: '(c) Bentuk persen', placeholder: 'Tulis angka...', acceptedAnswers: ['40%', '40'], unit: '%' },
+        ],
+        answerKey: '2 : 5; \\frac{2}{5}; 40%',
         explanation: [
           'Bentuk a : b = 2 : 5.',
           'Bentuk pecahan = \\frac{2}{5}.',
@@ -2267,8 +2479,13 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-3-1-5',
         number: 5,
         source: 'tambahan',
-        prompt: 'Dalam kotak pensil terdapat 8 pulpen biru dan 12 pulpen hitam. Tentukan rasio pulpen biru terhadap pulpen hitam, serta rasio pulpen hitam terhadap seluruh pulpen. Jelaskan perbedaannya.',
-        answerKey: 'Biru terhadap hitam = 2 : 3 (antarbagian); hitam terhadap seluruh pulpen = 3 : 5 (bagian terhadap keseluruhan).',
+        topic: 'Antarbagian vs Keseluruhan',
+        prompt: 'Dalam kotak pensil terdapat 8 pulpen biru dan 12 pulpen hitam. Tentukan bentuk paling sederhana dari: (a) rasio pulpen biru terhadap pulpen hitam, dan (b) rasio pulpen hitam terhadap seluruh pulpen.',
+        blanks: [
+          { label: '(a) Rasio biru : hitam', placeholder: 'Format a : b', acceptedAnswers: ['2:3', '2 : 3'] },
+          { label: '(b) Rasio hitam : seluruh pulpen', placeholder: 'Format a : b', acceptedAnswers: ['3:5', '3 : 5'] },
+        ],
+        answerKey: 'Biru terhadap hitam = 2 : 3; hitam terhadap seluruh pulpen = 3 : 5',
         explanation: [
           'Pulpen biru : pulpen hitam = 8 : 12 = 2 : 3 (membandingkan dua bagian berbeda).',
           'Total pulpen = 8 + 12 = 20. Pulpen hitam : seluruh pulpen = 12 : 20 = 3 : 5 (membandingkan satu bagian terhadap total).',
@@ -2413,8 +2630,13 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-3-2-4',
         number: 4,
         source: 'pdf',
-        prompt: 'Toko A menjual 5 buku seharga Rp20.000, sedangkan Toko B menjual 8 buku sejenis seharga Rp30.000. Toko mana yang lebih murah? Berikan alasanmu.',
-        answerKey: 'Toko B lebih murah (Rp3.750 per buku, sedangkan Toko A Rp4.000 per buku).',
+        topic: 'Membandingkan Harga Satuan',
+        prompt: 'Toko A menjual 5 buku seharga Rp20.000, sedangkan Toko B menjual 8 buku sejenis seharga Rp30.000. Isilah: (a) harga per buku di Toko B, dan (b) toko manakah yang lebih murah.',
+        blanks: [
+          { label: '(a) Harga 1 buku di Toko B', placeholder: 'Tulis nominal...', acceptedAnswers: ['3750', '3.750', 'rp3750', 'rp3.750'], unit: 'Rp' },
+          { label: '(b) Toko yang lebih murah', placeholder: 'Contoh: Toko A / Toko B', acceptedAnswers: ['toko b', 'b'] },
+        ],
+        answerKey: '(a) Rp3.750 per buku   (b) Toko B',
         explanation: [
           'Harga satuan Toko A = Rp20.000 : 5 = Rp4.000 per buku.',
           'Harga satuan Toko B = Rp30.000 : 8 = Rp3.750 per buku.',
@@ -2425,7 +2647,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-3-2-5',
         number: 5,
         source: 'pdf',
-        prompt: 'Persediaan pakan cukup untuk 30 ekor ayam selama 12 hari. Jika ayam menjadi 40 ekor, berapa hari pakan itu habis? Jelaskan apakah ini rasio senilai atau berbalik nilai.',
+        topic: 'Rasio Berbalik Nilai',
+        prompt: 'Persediaan pakan cukup untuk 30 ekor ayam selama 12 hari. Jika ayam menjadi 40 ekor, isilah: (a) berapa hari pakan itu habis, dan (b) jenis rasionya (senilai / berbalik nilai).',
+        blanks: [
+          { label: '(a) Lama pakan habis', placeholder: 'Tulis angka...', acceptedAnswers: ['9', '9 hari'], unit: 'hari' },
+          { label: '(b) Jenis perbandingan', placeholder: 'senilai / berbalik nilai', acceptedAnswers: ['berbalik nilai', 'rasio berbalik nilai'] },
+        ],
         answerKey: '9 hari, berbalik nilai',
         explanation: [
           'Total pakan = 30 × 12 = 360 porsi ayam-hari.',
@@ -2501,8 +2728,13 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-3-2-4',
         number: 4,
         source: 'tambahan',
-        prompt: 'Toko Laut menjual 6 botol air mineral seharga Rp21.000, sedangkan Toko Karang menjual 10 botol sejenis seharga Rp32.000. Toko manakah yang lebih hemat per botolnya? Jelaskan alasanmu.',
-        answerKey: 'Toko Karang lebih hemat (Rp3.200/botol dibandingkan Toko Laut Rp3.500/botol).',
+        topic: 'Membandingkan Harga Satuan',
+        prompt: 'Toko Laut menjual 6 botol air mineral seharga Rp21.000, sedangkan Toko Karang menjual 10 botol sejenis seharga Rp32.000. Isilah: (a) harga per botol di Toko Karang, dan (b) toko mana yang lebih hemat.',
+        blanks: [
+          { label: '(a) Harga 1 botol di Toko Karang', placeholder: 'Tulis nominal...', acceptedAnswers: ['3200', '3.200', 'rp3200', 'rp3.200'], unit: 'Rp' },
+          { label: '(b) Toko yang lebih hemat', placeholder: 'Tulis nama toko...', acceptedAnswers: ['toko karang', 'karang'] },
+        ],
+        answerKey: '(a) Rp3.200 per botol   (b) Toko Karang',
         explanation: [
           'Toko Laut: Rp21.000 : 6 = Rp3.500 per botol.',
           'Toko Karang: Rp32.000 : 10 = Rp3.200 per botol.',
@@ -2513,7 +2745,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-3-2-5',
         number: 5,
         source: 'tambahan',
-        prompt: 'Seorang peternak ikan punya persediaan pelet untuk 200 ekor ikan selama 18 hari. Jika ia menambah ikan menjadi 300 ekor, berapa hari persediaan pelet itu akan habis? Jelaskan jenis rasionya.',
+        topic: 'Rasio Berbalik Nilai',
+        prompt: 'Seorang peternak ikan punya persediaan pelet untuk 200 ekor ikan selama 18 hari. Jika ia menambah ikan menjadi 300 ekor, isilah: (a) berapa hari persediaan pelet habis, dan (b) jenis rasionya (senilai / berbalik nilai).',
+        blanks: [
+          { label: '(a) Lama pelet habis', placeholder: 'Tulis angka...', acceptedAnswers: ['12', '12 hari'], unit: 'hari' },
+          { label: '(b) Jenis perbandingan', placeholder: 'senilai / berbalik nilai', acceptedAnswers: ['berbalik nilai', 'rasio berbalik nilai'] },
+        ],
         answerKey: '12 hari, berbalik nilai',
         explanation: [
           'Total persediaan = 200 × 18 = 3.600 porsi ikan-hari.',
@@ -2660,8 +2897,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-3-3-4',
         number: 4,
         source: 'pdf',
-        prompt: 'Sebuah motor menempuh 135 km dengan 3 liter bensin. Berapa jarak yang ditempuh dengan 5 liter? Jelaskan strategimu, lalu periksa jawabanmu dengan cara lain.',
-        answerKey: '225 km (45 km per liter)',
+        topic: 'Rasio Bahan Bakar & Jarak',
+        prompt: 'Sebuah motor menempuh 135 km dengan 3 liter bensin. Jarak yang ditempuh motor tersebut dengan 5 liter bensin adalah ... km.',
+        blanks: [
+          { label: 'Jarak tempuh (5 liter)', placeholder: 'Tulis angka...', acceptedAnswers: ['225', '225 km'], unit: 'km' },
+        ],
+        answerKey: '225 km',
         explanation: [
           'Strategi 1 (Nilai satuan): 1 liter bensin menempuh 135 : 3 = 45 km. Untuk 5 liter: 5 × 45 = 225 km.',
           'Strategi 2 (Pemeriksaan rasio senilai): 135 × \\frac{5}{3} = 45 × 5 = 225 km.',
@@ -2671,8 +2912,13 @@ export const TP_UNITS: TpUnit[] = [
         id: 'pdf-3-3-5',
         number: 5,
         source: 'pdf',
-        prompt: 'Sebuah pekerjaan dapat diselesaikan 6 pekerja dalam 20 hari. Jika ingin selesai dalam 15 hari, berapa tambahan pekerja yang diperlukan? Jelaskan strategimu dan mengapa hasilnya masuk akal.',
-        answerKey: 'Perlu 8 pekerja, jadi tambahan 2 pekerja.',
+        topic: 'Tambahan Pekerja Proyek',
+        prompt: 'Sebuah pekerjaan dapat diselesaikan 6 pekerja dalam 20 hari. Jika ingin selesai dalam 15 hari, isilah: (a) total pekerja yang dibutuhkan, dan (b) tambahan pekerja yang diperlukan.',
+        blanks: [
+          { label: '(a) Total pekerja dibutuhkan', placeholder: 'Tulis angka...', acceptedAnswers: ['8', '8 pekerja'], unit: 'pekerja' },
+          { label: '(b) Tambahan pekerja', placeholder: 'Tulis angka...', acceptedAnswers: ['2', '2 pekerja'], unit: 'pekerja' },
+        ],
+        answerKey: 'Total 8 pekerja (tambahan 2 pekerja)',
         explanation: [
           'Total beban kerja = 6 × 20 = 120 orang-hari.',
           'Jika harus selesai dalam 15 hari, pekerja yang dibutuhkan = 120 : 15 = 8 pekerja.',
@@ -2748,8 +2994,12 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-3-3-4',
         number: 4,
         source: 'tambahan',
-        prompt: 'Sebuah kapal feri menghabiskan 40 liter solar untuk berlayar sejauh 100 km. Berapa liter solar yang dibutuhkan untuk menempuh jarak 175 km? Jelaskan strategimu dan periksa dengan cara lain.',
-        answerKey: '70 liter solar',
+        topic: 'Rasio Bahan Bakar & Jarak',
+        prompt: 'Sebuah kapal feri menghabiskan 40 liter solar untuk berlayar sejauh 100 km. Banyak solar yang dibutuhkan untuk menempuh jarak 175 km adalah ... liter.',
+        blanks: [
+          { label: 'Solar yang dibutuhkan', placeholder: 'Tulis angka...', acceptedAnswers: ['70', '70 liter'], unit: 'liter' },
+        ],
+        answerKey: '70 liter',
         explanation: [
           'Strategi 1 (Nilai satuan): 1 liter solar menempuh 100 : 40 = 2,5 km. Untuk 175 km: 175 : 2,5 = 70 liter.',
           'Strategi 2 (Cek dengan rasio): 40 × \\frac{175}{100} = 40 × 1,75 = 70 liter.',
@@ -2759,8 +3009,13 @@ export const TP_UNITS: TpUnit[] = [
         id: 'ext-3-3-5',
         number: 5,
         source: 'tambahan',
-        prompt: 'Pembangunan dermaga direncanakan selesai oleh 12 pekerja dalam waktu 25 hari. Jika pengelola ingin dermaga selesai dalam 15 hari, berapa banyak pekerja tambahan yang harus didatangkan? Jelaskan mengapa jawabanmu masuk akal.',
-        answerKey: 'Perlu 20 pekerja, jadi tambahan 8 pekerja.',
+        topic: 'Tambahan Pekerja Proyek',
+        prompt: 'Pembangunan dermaga direncanakan selesai oleh 12 pekerja dalam waktu 25 hari. Jika pengelola ingin dermaga selesai dalam 15 hari, isilah: (a) total pekerja yang dibutuhkan, dan (b) banyak pekerja tambahan yang harus didatangkan.',
+        blanks: [
+          { label: '(a) Total pekerja dibutuhkan', placeholder: 'Tulis angka...', acceptedAnswers: ['20', '20 pekerja'], unit: 'pekerja' },
+          { label: '(b) Tambahan pekerja', placeholder: 'Tulis angka...', acceptedAnswers: ['8', '8 pekerja'], unit: 'pekerja' },
+        ],
+        answerKey: 'Total 20 pekerja (tambahan 8 pekerja)',
         explanation: [
           'Beban kerja total = 12 × 25 = 300 orang-hari.',
           'Jumlah pekerja untuk 15 hari = 300 : 15 = 20 pekerja.',
@@ -2825,6 +3080,104 @@ export function getTpById(tpId: TpId): TpUnit {
   return TP_UNITS.find((t) => t.id === tpId) ?? TP_UNITS[0];
 }
 
+function essayToQuizItem(tp: TpUnit, essay: EssayItem): ObjectiveItem {
+  return {
+    uid: essay.id,
+    tpId: tp.id,
+    tpCode: tp.code,
+    babNumber: tp.babNumber,
+    numberLabel:
+      essay.source === 'pdf'
+        ? `PDF Isian ${essay.number}`
+        : `Tugas Tambahan Isian ${essay.number}`,
+    source: essay.source,
+    type: 'isian_singkat',
+    selectCount: essay.blanks.length,
+    topic: essay.topic ?? 'Isian Singkat',
+    prompt: essay.prompt,
+    options: [],
+    correctOptionIds: [],
+    blanks: essay.blanks,
+    answerKeyText: essay.answerKey,
+    explanation: essay.explanation.join(' '),
+    graph: essay.graph,
+  };
+}
+
+export function normalizeShortAnswer(raw: string): string {
+  const superMap: Record<string, string> = {
+    '⁰': '^0',
+    '¹': '^1',
+    '²': '^2',
+    '³': '^3',
+    '⁴': '^4',
+    '⁵': '^5',
+    '⁶': '^6',
+    '⁷': '^7',
+    '⁸': '^8',
+    '⁹': '^9',
+    '⁻': '^-',
+  };
+
+  let s = (raw ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[−–—]/g, '-')
+    .replace(/[×*·]/g, 'x')
+    .replace(/\\times/g, 'x')
+    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '$1/$2')
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]/g, (ch) => superMap[ch] ?? ch)
+    .replace(/\^\s*\{([^}]+)\}/g, '^$1')
+    .replace(/\s+/g, ' ');
+
+  // Normalize thousands separators like 25.000 -> 25000 without touching decimals
+  s = s.replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2');
+  // Normalize spaces around operators and punctuation
+  s = s
+    .replace(/\s*([:/^,;])\s*/g, '$1')
+    .replace(/\s*x\s*/g, 'x')
+    .trim();
+
+  return s;
+}
+
+export function evaluateShortAnswer(
+  userValues: string[],
+  blanks: ShortAnswerBlank[]
+): {
+  ratio: number;
+  correctCount: number;
+  totalBlanks: number;
+  perBlankOk: boolean[];
+  anyFilled: boolean;
+} {
+  if (blanks.length === 0) {
+    return { ratio: 0, correctCount: 0, totalBlanks: 0, perBlankOk: [], anyFilled: false };
+  }
+
+  let correctCount = 0;
+  let anyFilled = false;
+
+  const perBlankOk = blanks.map((blank, idx) => {
+    const raw = userValues[idx] ?? '';
+    if (raw.trim().length > 0) anyFilled = true;
+    const normUser = normalizeShortAnswer(raw);
+    if (!normUser) return false;
+
+    const ok = blank.acceptedAnswers.some((acc) => normalizeShortAnswer(acc) === normUser);
+    if (ok) correctCount += 1;
+    return ok;
+  });
+
+  return {
+    ratio: correctCount / blanks.length,
+    correctCount,
+    totalBlanks: blanks.length,
+    perBlankOk,
+    anyFilled,
+  };
+}
+
 export function getQuizQuestions(
   scope: QuizScopeId,
   sourceFilter: QuizSourceFilter
@@ -2842,11 +3195,13 @@ export function getQuizQuestions(
     selectedTps = [getTpById(scope)];
   }
 
-  return selectedTps.flatMap((tp) =>
-    sourceFilter === 'tambahan_plus_bonus'
-      ? [...tp.extraObjective, ...tp.bonusObjective]
-      : [...tp.pdfObjective, ...tp.extraObjective, ...tp.bonusObjective]
-  );
+  return selectedTps.flatMap((tp) => {
+    const extraShort = tp.extraEssays.map((e) => essayToQuizItem(tp, e));
+    const pdfShort = tp.pdfEssays.map((e) => essayToQuizItem(tp, e));
+    return sourceFilter === 'tambahan_plus_bonus'
+      ? [...tp.extraObjective, ...extraShort, ...tp.bonusObjective]
+      : [...tp.pdfObjective, ...pdfShort, ...tp.extraObjective, ...extraShort, ...tp.bonusObjective];
+  });
 }
 
 export function shuffleArray<T>(items: T[]): T[] {

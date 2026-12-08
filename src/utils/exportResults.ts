@@ -114,12 +114,20 @@ export function downloadTpWorksheetHTML(tp: TpUnit, includeAnswers: boolean): vo
 
   const essayItems = tp.extraEssays
     .map((e) => {
-      const ans = includeAnswers
-        ? `<div style="margin-top:6px;padding:8px 12px;background:#E0F2FE;border-radius:8px;font-size:13px;color:#0C4A6E;"><strong>Kunci: ${escapeHtml(formatMathPlain(e.answerKey))}</strong><br>${e.explanation
+      const blanksHtml = e.blanks
+        .map((b) => {
+          const label = b.label ? `<span style="font-weight:700;color:#0369A1;min-width:170px;">${escapeHtml(b.label)}</span>` : '';
+          const unit = b.unit ? `<span style="font-weight:700;color:#475569;">${escapeHtml(b.unit)}</span>` : '';
+          return `<div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap;">${label}<span style="display:inline-block;min-width:210px;height:28px;border:1.5px solid #7DD3FC;border-radius:8px;background:#F8FAFC;"></span>${unit}</div>`;
+        })
+        .join('');
+
+      const workspace = includeAnswers
+        ? `<div style="margin-top:8px;padding:8px 12px;background:#E0F2FE;border-radius:8px;font-size:13px;color:#0C4A6E;"><strong>Kunci: ${escapeHtml(formatMathPlain(e.answerKey))}</strong><br>${e.explanation
             .map((s) => `• ${escapeHtml(formatMathPlain(s))}`)
             .join('<br>')}</div>`
-        : `<div style="height:56px;border-bottom:1px dashed #BAE6FD;margin-top:8px;"></div>`;
-      return `<div style="margin-bottom:16px;"><div><strong>${e.number}.</strong> ${escapeHtml(formatMathPlain(e.prompt))}</div>${ans}</div>`;
+        : `<div style="margin-top:8px;padding:10px 12px;border:1.5px dashed #BAE6FD;border-radius:10px;background:#F0F9FF;"><div style="font-size:11.5px;font-weight:700;color:#0369A1;margin-bottom:4px;">Ruang Menjawab:</div>${blanksHtml}<div style="margin-top:10px;padding-top:6px;border-top:1px dashed #BAE6FD;font-size:11px;color:#64748B;height:38px;">Ruang Coretan / Cara Hitung:</div></div>`;
+      return `<div style="margin-bottom:16px;"><div><strong>${e.number}.</strong> ${escapeHtml(formatMathPlain(e.prompt))}</div>${workspace}</div>`;
     })
     .join('');
 
@@ -161,7 +169,7 @@ export function downloadTpWorksheetHTML(tp: TpUnit, includeAnswers: boolean): vo
     <h2>A. Pilihan Ganda</h2>
     ${pgItems}
 
-    <h2>B. Uraian</h2>
+    <h2>B. Isian Singkat</h2>
     ${essayItems}
 
     <button class="print-btn" onclick="window.print()">Cetak / Simpan PDF</button>

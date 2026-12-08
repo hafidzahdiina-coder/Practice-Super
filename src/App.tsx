@@ -14,6 +14,7 @@ import {
   Lightbulb,
   Lock,
   Maximize2,
+  PenLine,
   Play,
   Printer,
   RotateCcw,
@@ -27,6 +28,7 @@ import {
 import {
   BAB_INFO,
   BabNumber,
+  evaluateShortAnswer,
   getQuizQuestions,
   getTpById,
   ObjectiveItem,
@@ -65,6 +67,7 @@ interface ActiveQuestion extends ObjectiveItem {
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E'];
+const MATH_HELPER_SYMBOLS = ['-', '/', '×', '^', ':', '%', ','];
 const KKM = 78;
 const MAX_VIOLATIONS = 3;
 const DEFAULT_TEACHER_PIN = 'GURU7';
@@ -116,6 +119,10 @@ export default function App() {
   const [bankFilter, setBankFilter] = useState<QuestionBankFilter>('tambahan');
   const [showAllAnswers, setShowAllAnswers] = useState(false);
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [tpShortAnswers, setTpShortAnswers] = useState<Record<string, string[]>>({});
+  const [tpShortChecked, setTpShortChecked] = useState<Record<string, boolean>>({});
+  const [scratchpads, setScratchpads] = useState<Record<string, string>>({});
+  const [activeBlankIdxMap, setActiveBlankIdxMap] = useState<Record<string, number>>({});
 
   // Teacher-only access gate for answer keys & explanations (always locked on reload)
   const [isTeacherMode, setIsTeacherMode] = useState(false);
@@ -238,6 +245,40 @@ export default function App() {
     setRevealedIds((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  const handleTpShortInputChange = (itemId: string, blankIdx: number, value: string, totalBlanks: number) => {
+    setTpShortAnswers((prev) => {
+      const base = prev[itemId] ? [...prev[itemId]] : Array(totalBlanks).fill('');
+      base[blankIdx] = value;
+      return { ...prev, [itemId]: base };
+    });
+  };
+
+  const appendSymbolToTpShort = (itemId: string, symbol: string, totalBlanks: number) => {
+    const idx = Math.min(activeBlankIdxMap[itemId] ?? 0, Math.max(0, totalBlanks - 1));
+    setTpShortAnswers((prev) => {
+      const base = prev[itemId] ? [...prev[itemId]] : Array(totalBlanks).fill('');
+      base[idx] = `${base[idx] ?? ''}${symbol}`;
+      return { ...prev, [itemId]: base };
+    });
+  };
+
+  const handleQuizShortInputChange = (uid: string, blankIdx: number, value: string, totalBlanks: number) => {
+    setAnswers((prev) => {
+      const base = prev[uid] ? [...prev[uid]] : Array(totalBlanks).fill('');
+      base[blankIdx] = value;
+      return { ...prev, [uid]: base };
+    });
+  };
+
+  const appendSymbolToQuizShort = (uid: string, symbol: string, totalBlanks: number) => {
+    const idx = Math.min(activeBlankIdxMap[uid] ?? 0, Math.max(0, totalBlanks - 1));
+    setAnswers((prev) => {
+      const base = prev[uid] ? [...prev[uid]] : Array(totalBlanks).fill('');
+      base[idx] = `${base[idx] ?? ''}${symbol}`;
+      return { ...prev, [uid]: base };
+    });
+  };
+
   const toggleMute = () => {
     const next = !muted;
     setMuted(next);
@@ -271,7 +312,10 @@ export default function App() {
     let earned = 0;
     questions.forEach((q) => {
       const picked = answers[q.uid] ?? [];
-      if (q.type === 'pg_kompleks') {
+      if (q.type === 'isian_singkat') {
+        const evalRes = evaluateShortAnswer(picked, q.blanks ?? []);
+        earned += evalRes.ratio;
+      } else if (q.type === 'pg_kompleks') {
         const hasWrong = picked.some((id) => !q.correctOptionIds.includes(id));
         if (!hasWrong && picked.length > 0) {
           const correctHits = picked.filter((id) => q.correctOptionIds.includes(id)).length;
@@ -312,24 +356,53 @@ export default function App() {
 
       const details: StudentQuestionDetail[] = questions.map((q, idx) => {
         const picked = answers[q.uid] ?? [];
-        const pickedText =
-          picked.length === 0
-            ? '(Kosong)'
-            : picked.map((id) => q.options.find((o) => o.id === id)?.text ?? id).join(' | ');
-        const correctText = q.correctOptionIds
-          .map((id) => q.options.find((o) => o.id === id)?.text ?? id)
-          .join(' | ');
-
+        let pickedText = '(Kosong)';
+        let correctText = '';
         let status: StudentQuestionDetail['status'] = 'Salah';
-        if (picked.length === 0) {
-          status = 'Kosong';
-        } else if (q.type === 'pg_kompleks') {
-          const hasWrong = picked.some((id) => !q.correctOptionIds.includes(id));
-          if (!hasWrong) {
-            status = picked.length === q.correctOptionIds.length ? 'Benar' : 'Sebagian';
+
+        if (q.type === 'isian_singkat') {
+          const blanks = q.blanks ?? [];
+          const evalRes = evaluateShortAnswer(picked, blanks);
+          pickedText = !evalRes.anyFilled
+            ? '(Kosong)'
+            : blanks
+                .map((b, bIdx) => {
+                  const val = (picked[bIdx] ?? '').trim() || '-';
+                  return b.label ? `${b.label}: ${val}` : val;
+                })
+                .join(' | ');
+          correctText =
+            q.answerKeyText ??
+            blanks.map((b) => b.acceptedAnswers[0] ?? '').join(' | ');
+
+          if (!evalRes.anyFilled) {
+            status = 'Kosong';
+          } else if (evalRes.correctCount === evalRes.totalBlanks) {
+            status = 'Benar';
+          } else if (evalRes.correctCount > 0) {
+            status = 'Sebagian';
+          } else {
+            status = 'Salah';
           }
-        } else if (picked[0] === q.correctOptionIds[0]) {
-          status = 'Benar';
+        } else {
+          pickedText =
+            picked.length === 0
+              ? '(Kosong)'
+              : picked.map((id) => q.options.find((o) => o.id === id)?.text ?? id).join(' | ');
+          correctText = q.correctOptionIds
+            .map((id) => q.options.find((o) => o.id === id)?.text ?? id)
+            .join(' | ');
+
+          if (picked.length === 0) {
+            status = 'Kosong';
+          } else if (q.type === 'pg_kompleks') {
+            const hasWrong = picked.some((id) => !q.correctOptionIds.includes(id));
+            if (!hasWrong) {
+              status = picked.length === q.correctOptionIds.length ? 'Benar' : 'Sebagian';
+            }
+          } else if (picked[0] === q.correctOptionIds[0]) {
+            status = 'Benar';
+          }
         }
 
         const sourceLabel =
@@ -526,6 +599,13 @@ export default function App() {
     setCurrentIndex(0);
     setAnswers({});
     setCheckedQuestionIds({});
+    setScratchpads((prev) => {
+      const next = { ...prev };
+      prepared.forEach((pq) => {
+        delete next[pq.uid];
+      });
+      return next;
+    });
     setViolations(0);
     setShowWarningModal(false);
     setViewingRecord(null);
@@ -577,9 +657,20 @@ export default function App() {
   };
 
   const currentQuestion = questions[currentIndex];
+  const isQuestionAnswered = useCallback(
+    (q: ActiveQuestion) => {
+      const arr = answers[q.uid] ?? [];
+      if (q.type === 'isian_singkat') {
+        return arr.some((v) => v.trim().length > 0);
+      }
+      return arr.length > 0;
+    },
+    [answers]
+  );
+
   const answeredCount = useMemo(
-    () => questions.filter((q) => (answers[q.uid] ?? []).length > 0).length,
-    [questions, answers]
+    () => questions.filter((q) => isQuestionAnswered(q)).length,
+    [questions, isQuestionAnswered]
   );
 
   const { score } = useMemo(() => computeScore(), [computeScore]);
@@ -600,6 +691,8 @@ export default function App() {
 
   const examMascotCaption = showWarningModal
     ? 'Hoo! Balik ke layar penuh sekarang ya!'
+    : currentQuestion?.type === 'isian_singkat'
+    ? 'Tulis jawaban singkatmu di ruang yang tersedia. Pakai ruang coretan jika perlu!'
     : currentQuestion?.type === 'pg_kompleks'
     ? `Teliti ya, pilih tepat ${currentQuestion.selectCount} jawaban benar!`
     : answeredCount === questions.length
@@ -1001,7 +1094,7 @@ export default function App() {
                         Daftar Soal Tugas Tambahan &amp; Soal Resmi PDF ({selectedTp.code})
                       </h3>
                       <p className="text-xs sm:text-sm text-slate-600">
-                        Tersedia 5 soal Tugas Tambahan baru dan 5 soal asli PDF (Pilihan Ganda &amp; Uraian). Kunci jawaban dan pembahasan hanya dapat diakses di Mode Guru.
+                        Tersedia 5 soal Tugas Tambahan baru dan 5 soal asli PDF (Pilihan Ganda &amp; Isian Singkat) lengkap dengan ruang menjawab. Kunci jawaban &amp; pembahasan khusus Mode Guru.
                       </p>
                     </div>
 
@@ -1161,14 +1254,18 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* B. Uraian */}
+                  {/* B. Isian Singkat */}
                   <div className="space-y-3">
                     <h4 className="font-display font-bold text-base text-sky-900">
-                      B. Soal Uraian ({displayedEssayList.length} Soal)
+                      B. Soal Isian Singkat ({displayedEssayList.length} Soal)
                     </h4>
                     <div className="space-y-3">
                       {displayedEssayList.map((e, idx) => {
                         const isRevealed = isTeacherMode && (showAllAnswers || !!revealedIds[e.id]);
+                        const userVals = tpShortAnswers[e.id] ?? [];
+                        const isShortChecked = !!tpShortChecked[e.id];
+                        const evalRes = evaluateShortAnswer(userVals, e.blanks);
+
                         return (
                           <div
                             key={e.id}
@@ -1176,7 +1273,7 @@ export default function App() {
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                               <span className="font-semibold text-sky-800">
-                                Uraian {idx + 1} · {e.source === 'pdf' ? 'Soal Resmi PDF' : 'Tugas Tambahan'} (No. {e.number})
+                                Isian Singkat {idx + 1} · {e.source === 'pdf' ? 'Soal Resmi PDF' : 'Tugas Tambahan'} (No. {e.number})
                               </span>
                               {isTeacherMode ? (
                                 <button
@@ -1203,6 +1300,141 @@ export default function App() {
                             </div>
 
                             {e.graph && <MathGraph spec={e.graph} />}
+
+                            {/* Ruang Menjawab Isian Singkat */}
+                            <div className="bg-white border border-sky-200 rounded-2xl p-3.5 sm:p-4 space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-sky-800 inline-flex items-center gap-1.5">
+                                  <PenLine className="w-3.5 h-3.5" />
+                                  <span>Ruang Menjawab</span>
+                                </span>
+                                <div className="no-print flex flex-wrap items-center gap-1">
+                                  <span className="text-[11px] text-slate-400 mr-1">Simbol:</span>
+                                  {MATH_HELPER_SYMBOLS.map((sym) => (
+                                    <button
+                                      key={sym}
+                                      type="button"
+                                      onClick={() =>
+                                        appendSymbolToTpShort(e.id, sym, e.blanks.length)
+                                      }
+                                      className="px-2 py-0.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-xs font-mono-num font-bold text-sky-900 cursor-pointer"
+                                      title={`Sisipkan ${sym}`}
+                                    >
+                                      {sym}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div
+                                className={`grid gap-2.5 ${
+                                  e.blanks.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'
+                                }`}
+                              >
+                                {e.blanks.map((blank, bIdx) => {
+                                  const val = userVals[bIdx] ?? '';
+                                  const ok = evalRes.perBlankOk[bIdx];
+                                  const inputTone = !isShortChecked
+                                    ? 'border-sky-200 bg-sky-50/40 focus:bg-white focus:border-sky-500'
+                                    : ok
+                                    ? 'border-teal-400 bg-teal-50/70 text-teal-950'
+                                    : 'border-rose-400 bg-rose-50/70 text-rose-950';
+
+                                  return (
+                                    <div key={bIdx} className="space-y-1">
+                                      {blank.label && (
+                                        <label className="block text-xs font-bold text-slate-600">
+                                          {blank.label}
+                                        </label>
+                                      )}
+                                      <div className="flex items-center gap-2">
+                                        <input
+                                          type="text"
+                                          value={val}
+                                          onFocus={() =>
+                                            setActiveBlankIdxMap((prev) => ({
+                                              ...prev,
+                                              [e.id]: bIdx,
+                                            }))
+                                          }
+                                          onChange={(ev) =>
+                                            handleTpShortInputChange(
+                                              e.id,
+                                              bIdx,
+                                              ev.target.value,
+                                              e.blanks.length
+                                            )
+                                          }
+                                          placeholder={blank.placeholder}
+                                          className={`w-full px-3.5 py-2.5 rounded-xl border text-sm font-mono-num font-medium focus:outline-none transition-colors ${inputTone}`}
+                                        />
+                                        {blank.unit && (
+                                          <span className="text-xs font-bold text-slate-600 shrink-0">
+                                            {blank.unit}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+
+                              <div className="no-print space-y-1.5 pt-1 border-t border-sky-100">
+                                <label className="block text-[11px] font-bold text-slate-500">
+                                  Ruang Coretan / Cara Hitung (opsional)
+                                </label>
+                                <textarea
+                                  rows={2}
+                                  value={scratchpads[e.id] ?? ''}
+                                  onChange={(ev) =>
+                                    setScratchpads((prev) => ({
+                                      ...prev,
+                                      [e.id]: ev.target.value,
+                                    }))
+                                  }
+                                  placeholder="Tulis langkah hitung atau coretanmu di sini..."
+                                  className="w-full px-3 py-2 rounded-xl border border-sky-100 bg-sky-50/30 focus:bg-white focus:border-sky-400 focus:outline-none text-xs text-slate-700 resize-y"
+                                />
+                              </div>
+
+                              <div className="no-print flex flex-wrap items-center justify-between gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    soundFX.playPop();
+                                    setTpShortChecked((prev) => ({
+                                      ...prev,
+                                      [e.id]: true,
+                                    }));
+                                  }}
+                                  className="bouncy-btn px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold cursor-pointer"
+                                >
+                                  Periksa Jawaban
+                                </button>
+
+                                {isShortChecked && (
+                                  <span
+                                    className={`text-xs font-bold ${
+                                      !evalRes.anyFilled
+                                        ? 'text-slate-500'
+                                        : evalRes.correctCount === evalRes.totalBlanks
+                                        ? 'text-teal-700'
+                                        : evalRes.correctCount > 0
+                                        ? 'text-amber-700'
+                                        : 'text-rose-700'
+                                    }`}
+                                  >
+                                    {!evalRes.anyFilled
+                                      ? 'Isi jawaban terlebih dahulu.'
+                                      : evalRes.correctCount === evalRes.totalBlanks
+                                      ? 'Jawaban kamu tepat semua!'
+                                      : evalRes.correctCount > 0
+                                      ? `Sebagian benar (${evalRes.correctCount}/${evalRes.totalBlanks}). Periksa kotak merah.`
+                                      : 'Belum tepat, coba cek lagi hitunganmu.'}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
 
                             {isRevealed && (
                               <div className="bg-teal-50/70 border border-teal-200 rounded-xl p-3.5 text-xs sm:text-sm text-teal-950 space-y-2">
@@ -1373,7 +1605,7 @@ export default function App() {
                                   : 'bg-white border-sky-200 text-slate-600'
                               }`}
                             >
-                              Tugas Tambahan Baru + Bonus (5 soal/TP)
+                              Tugas Tambahan Baru + Isian + Bonus (7 soal/TP)
                             </button>
                             <button
                               type="button"
@@ -1384,7 +1616,7 @@ export default function App() {
                                   : 'bg-white border-sky-200 text-slate-600'
                               }`}
                             >
-                              Gabungan Soal PDF + Tugas Tambahan (8 soal/TP)
+                              Gabungan Soal PDF + Tugas Tambahan + Isian (12 soal/TP)
                             </button>
                           </div>
                         </div>
@@ -1443,7 +1675,7 @@ export default function App() {
                           Panduan Penilaian Kelas 7
                         </h2>
                         <ul className="space-y-2 text-sm text-slate-700">
-                          <li>• Setiap TP berisi soal Pilihan Ganda, Benar/Salah, dan Pilihan Ganda Kompleks.</li>
+                          <li>• Setiap TP berisi soal Pilihan Ganda, Isian Singkat (dilengkapi ruang menjawab), Benar/Salah, dan Pilihan Ganda Kompleks.</li>
                           <li>• Target ketuntasan (KKM) adalah <strong>{KKM}</strong>.</li>
                           <li>• Pada <strong>Mode Latihan</strong>, kamu bisa menekan tombol <em>Periksa Pilihan Saya</em> untuk mengecek apakah jawabanmu sudah tepat (kunci &amp; pembahasan khusus Mode Guru).</li>
                           <li>• Pada <strong>Mode Ujian Fokus</strong>, layar otomatis masuk Fullscreen dengan batas maksimal 3 kali pelanggaran keluar tab.</li>
@@ -1484,7 +1716,9 @@ export default function App() {
                         <span className="text-teal-700">{currentQuestion.topic}</span>
                       </div>
                       <div className="text-xs font-bold text-slate-600">
-                        {currentQuestion.type === 'pg_kompleks'
+                        {currentQuestion.type === 'isian_singkat'
+                          ? `Isian Singkat (${(currentQuestion.blanks ?? []).length} isian)`
+                          : currentQuestion.type === 'pg_kompleks'
                           ? `PG Kompleks (${(answers[currentQuestion.uid] ?? []).length}/${currentQuestion.selectCount})`
                           : currentQuestion.type === 'benar_salah'
                           ? 'Benar / Salah'
@@ -1508,82 +1742,207 @@ export default function App() {
                       </div>
                     )}
 
-                    <div className="space-y-3">
-                      {currentQuestion.shuffledOptions.map((opt, idx) => {
-                        const selectedIds = answers[currentQuestion.uid] ?? [];
-                        const isSelected = selectedIds.includes(opt.id);
+                    {currentQuestion.type === 'isian_singkat' ? (
+                      (() => {
+                        const blanks = currentQuestion.blanks ?? [];
+                        const userVals = answers[currentQuestion.uid] ?? [];
                         const isChecked = !!checkedQuestionIds[currentQuestion.uid];
-                        const isCorrectOpt = currentQuestion.correctOptionIds.includes(opt.id);
-                        const letter = OPTION_LETTERS[idx] ?? opt.id;
-
-                        let cardTone =
-                          'bg-sky-50/40 hover:bg-sky-100/60 border-sky-200 text-slate-800';
-                        if (isChecked) {
-                          if (isTeacherMode) {
-                            if (isCorrectOpt) {
-                              cardTone = 'bg-teal-50 border-teal-500 text-teal-950';
-                            } else if (isSelected && !isCorrectOpt) {
-                              cardTone = 'bg-rose-50 border-rose-400 text-rose-900';
-                            }
-                          } else if (isSelected) {
-                            cardTone = isCorrectOpt
-                              ? 'bg-teal-50 border-teal-500 text-teal-950'
-                              : 'bg-rose-50 border-rose-400 text-rose-900';
-                          }
-                        } else if (isSelected) {
-                          cardTone = 'bg-sky-100 border-sky-500 text-[#082F49]';
-                        }
+                        const evalRes = evaluateShortAnswer(userVals, blanks);
 
                         return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => handleSelectOption(currentQuestion, opt.id)}
-                            className={`bouncy-btn w-full text-left p-4 rounded-2xl border flex items-center gap-3.5 cursor-pointer select-none ${cardTone}`}
-                          >
-                            <span
-                              className={`w-9 h-9 rounded-xl font-display font-bold text-sm flex items-center justify-center shrink-0 border ${
-                                isSelected
-                                  ? 'bg-sky-600 border-sky-700 text-white'
-                                  : 'bg-white border-sky-200 text-sky-900'
+                          <div className="bg-sky-50/50 border border-sky-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs sm:text-sm font-bold text-sky-900 inline-flex items-center gap-1.5">
+                                <PenLine className="w-4 h-4 text-sky-600" />
+                                <span>Ruang Menjawab Isian Singkat</span>
+                              </span>
+                              <div className="flex flex-wrap items-center gap-1">
+                                <span className="text-[11px] text-slate-500 mr-1">Simbol bantu:</span>
+                                {MATH_HELPER_SYMBOLS.map((sym) => (
+                                  <button
+                                    key={sym}
+                                    type="button"
+                                    onClick={() =>
+                                      appendSymbolToQuizShort(
+                                        currentQuestion.uid,
+                                        sym,
+                                        blanks.length
+                                      )
+                                    }
+                                    className="px-2.5 py-1 rounded-lg border border-sky-200 bg-white hover:bg-sky-100 text-xs font-mono-num font-bold text-sky-900 cursor-pointer"
+                                    title={`Sisipkan ${sym}`}
+                                  >
+                                    {sym}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div
+                              className={`grid gap-3 ${
+                                blanks.length > 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'
                               }`}
                             >
-                              {letter}
-                            </span>
-                            <span className="text-sm sm:text-base font-medium flex-1">
-                              <MathText text={opt.text} />
-                            </span>
-                            {currentQuestion.type === 'pg_kompleks' && (
+                              {blanks.map((blank, bIdx) => {
+                                const val = userVals[bIdx] ?? '';
+                                const ok = evalRes.perBlankOk[bIdx];
+                                const tone = !isChecked
+                                  ? 'border-sky-300 bg-white focus:border-sky-600'
+                                  : ok
+                                  ? 'border-teal-500 bg-teal-50/80 text-teal-950'
+                                  : 'border-rose-400 bg-rose-50/80 text-rose-950';
+
+                                return (
+                                  <div key={bIdx} className="space-y-1.5">
+                                    {blank.label && (
+                                      <label className="block text-xs font-bold text-[#082F49]">
+                                        {blank.label}
+                                      </label>
+                                    )}
+                                    <div className="flex items-center gap-2">
+                                      <input
+                                        type="text"
+                                        value={val}
+                                        onFocus={() =>
+                                          setActiveBlankIdxMap((prev) => ({
+                                            ...prev,
+                                            [currentQuestion.uid]: bIdx,
+                                          }))
+                                        }
+                                        onChange={(ev) =>
+                                          handleQuizShortInputChange(
+                                            currentQuestion.uid,
+                                            bIdx,
+                                            ev.target.value,
+                                            blanks.length
+                                          )
+                                        }
+                                        placeholder={blank.placeholder}
+                                        className={`w-full px-4 py-3 rounded-xl border text-sm sm:text-base font-mono-num font-semibold focus:outline-none transition-colors ${tone}`}
+                                      />
+                                      {blank.unit && (
+                                        <span className="text-xs sm:text-sm font-bold text-slate-600 shrink-0">
+                                          {blank.unit}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            <div className="space-y-1.5 pt-2 border-t border-sky-200/70">
+                              <label className="block text-xs font-bold text-slate-600">
+                                Ruang Coretan / Langkah Hitung (opsional, tidak memengaruhi nilai)
+                              </label>
+                              <textarea
+                                rows={3}
+                                value={scratchpads[currentQuestion.uid] ?? ''}
+                                onChange={(ev) =>
+                                  setScratchpads((prev) => ({
+                                    ...prev,
+                                    [currentQuestion.uid]: ev.target.value,
+                                  }))
+                                }
+                                placeholder="Tuliskan langkah penyelesaian atau coretanmu di ruang ini..."
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-sky-200 bg-white focus:border-sky-500 focus:outline-none text-xs sm:text-sm text-slate-700 resize-y"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })()
+                    ) : (
+                      <div className="space-y-3">
+                        {currentQuestion.shuffledOptions.map((opt, idx) => {
+                          const selectedIds = answers[currentQuestion.uid] ?? [];
+                          const isSelected = selectedIds.includes(opt.id);
+                          const isChecked = !!checkedQuestionIds[currentQuestion.uid];
+                          const isCorrectOpt = currentQuestion.correctOptionIds.includes(opt.id);
+                          const letter = OPTION_LETTERS[idx] ?? opt.id;
+
+                          let cardTone =
+                            'bg-sky-50/40 hover:bg-sky-100/60 border-sky-200 text-slate-800';
+                          if (isChecked) {
+                            if (isTeacherMode) {
+                              if (isCorrectOpt) {
+                                cardTone = 'bg-teal-50 border-teal-500 text-teal-950';
+                              } else if (isSelected && !isCorrectOpt) {
+                                cardTone = 'bg-rose-50 border-rose-400 text-rose-900';
+                              }
+                            } else if (isSelected) {
+                              cardTone = isCorrectOpt
+                                ? 'bg-teal-50 border-teal-500 text-teal-950'
+                                : 'bg-rose-50 border-rose-400 text-rose-900';
+                            }
+                          } else if (isSelected) {
+                            cardTone = 'bg-sky-100 border-sky-500 text-[#082F49]';
+                          }
+
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => handleSelectOption(currentQuestion, opt.id)}
+                              className={`bouncy-btn w-full text-left p-4 rounded-2xl border flex items-center gap-3.5 cursor-pointer select-none ${cardTone}`}
+                            >
                               <span
-                                className={`w-5 h-5 rounded-md border flex items-center justify-center text-xs font-bold shrink-0 ${
+                                className={`w-9 h-9 rounded-xl font-display font-bold text-sm flex items-center justify-center shrink-0 border ${
                                   isSelected
                                     ? 'bg-sky-600 border-sky-700 text-white'
-                                    : 'bg-white border-sky-300'
+                                    : 'bg-white border-sky-200 text-sky-900'
                                 }`}
                               >
-                                {isSelected ? '✓' : ''}
+                                {letter}
                               </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
+                              <span className="text-sm sm:text-base font-medium flex-1">
+                                <MathText text={opt.text} />
+                              </span>
+                              {currentQuestion.type === 'pg_kompleks' && (
+                                <span
+                                  className={`w-5 h-5 rounded-md border flex items-center justify-center text-xs font-bold shrink-0 ${
+                                    isSelected
+                                      ? 'bg-sky-600 border-sky-700 text-white'
+                                      : 'bg-white border-sky-300'
+                                  }`}
+                                >
+                                  {isSelected ? '✓' : ''}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {/* Instant Check in Practice Mode */}
                     {playMode === 'latihan' &&
                       (() => {
                         const selectedNow = answers[currentQuestion.uid] ?? [];
                         const isCheckedNow = !!checkedQuestionIds[currentQuestion.uid];
-                        const hasWrongNow = selectedNow.some(
-                          (id) => !currentQuestion.correctOptionIds.includes(id)
-                        );
-                        const isExactRight =
-                          selectedNow.length === currentQuestion.correctOptionIds.length &&
-                          !hasWrongNow;
-                        const isPartialRight =
-                          selectedNow.length > 0 &&
-                          !hasWrongNow &&
-                          selectedNow.length < currentQuestion.correctOptionIds.length;
+                        const shortEval =
+                          currentQuestion.type === 'isian_singkat'
+                            ? evaluateShortAnswer(selectedNow, currentQuestion.blanks ?? [])
+                            : null;
+
+                        const hasWrongNow =
+                          currentQuestion.type !== 'isian_singkat' &&
+                          selectedNow.some(
+                            (id) => !currentQuestion.correctOptionIds.includes(id)
+                          );
+                        const isEmptyNow = shortEval
+                          ? !shortEval.anyFilled
+                          : selectedNow.length === 0;
+                        const isExactRight = shortEval
+                          ? shortEval.correctCount === shortEval.totalBlanks &&
+                            shortEval.totalBlanks > 0
+                          : selectedNow.length === currentQuestion.correctOptionIds.length &&
+                            !hasWrongNow;
+                        const isPartialRight = shortEval
+                          ? shortEval.correctCount > 0 &&
+                            shortEval.correctCount < shortEval.totalBlanks
+                          : selectedNow.length > 0 &&
+                            !hasWrongNow &&
+                            selectedNow.length < currentQuestion.correctOptionIds.length;
 
                         return (
                           <div className="space-y-3">
@@ -1605,6 +1964,8 @@ export default function App() {
                                     : 'Sembunyikan Status'
                                   : isTeacherMode
                                   ? 'Cek Jawaban & Pembahasan'
+                                  : currentQuestion.type === 'isian_singkat'
+                                  ? 'Periksa Jawaban Saya'
                                   : 'Periksa Pilihan Saya'}
                               </button>
                               {!isTeacherMode && (
@@ -1624,12 +1985,17 @@ export default function App() {
                                 <div className="bg-teal-50/80 border border-teal-200 rounded-2xl p-4 text-xs sm:text-sm text-teal-950 space-y-1">
                                   <div className="font-bold">
                                     Kunci Benar:{' '}
-                                    {currentQuestion.correctOptionIds
-                                      .map(
-                                        (id) =>
-                                          currentQuestion.options.find((o) => o.id === id)?.text ?? id
-                                      )
-                                      .join(' | ')}
+                                    {currentQuestion.type === 'isian_singkat' ? (
+                                      <MathText text={currentQuestion.answerKeyText ?? ''} />
+                                    ) : (
+                                      currentQuestion.correctOptionIds
+                                        .map(
+                                          (id) =>
+                                            currentQuestion.options.find((o) => o.id === id)
+                                              ?.text ?? id
+                                        )
+                                        .join(' | ')
+                                    )}
                                   </div>
                                   <div>
                                     <strong>Pembahasan:</strong>{' '}
@@ -1639,7 +2005,7 @@ export default function App() {
                               ) : (
                                 <div
                                   className={`rounded-2xl p-4 text-xs sm:text-sm border ${
-                                    selectedNow.length === 0
+                                    isEmptyNow
                                       ? 'bg-sky-50 border-sky-200 text-sky-900'
                                       : isExactRight
                                       ? 'bg-teal-50 border-teal-200 text-teal-900'
@@ -1648,13 +2014,15 @@ export default function App() {
                                       : 'bg-rose-50 border-rose-200 text-rose-900'
                                   }`}
                                 >
-                                  {selectedNow.length === 0
-                                    ? 'Pilih jawaban terlebih dahulu sebelum memeriksa.'
+                                  {isEmptyNow
+                                    ? 'Isi atau pilih jawaban terlebih dahulu sebelum memeriksa.'
                                     : isExactRight
-                                    ? 'Pilihan kamu sudah tepat! Lanjutkan ke soal berikutnya.'
+                                    ? 'Jawaban kamu sudah tepat! Lanjutkan ke soal berikutnya.'
                                     : isPartialRight
-                                    ? `Sebagian pilihan sudah benar. Lengkapi hingga tepat ${currentQuestion.selectCount} pilihan.`
-                                    : 'Pilihan kamu masih belum tepat. Coba periksa kembali langkah hitunganmu ya!'}
+                                    ? shortEval
+                                      ? `Sebagian isian sudah benar (${shortEval.correctCount}/${shortEval.totalBlanks}). Periksa kotak yang masih berwarna merah.`
+                                      : `Sebagian pilihan sudah benar. Lengkapi hingga tepat ${currentQuestion.selectCount} pilihan.`
+                                    : 'Jawaban kamu masih belum tepat. Coba periksa kembali langkah hitunganmu ya!'}
                                 </div>
                               ))}
                           </div>
@@ -1723,7 +2091,7 @@ export default function App() {
                       <div className="grid grid-cols-5 gap-2 max-h-60 overflow-y-auto pr-1">
                         {questions.map((q, idx) => {
                           const isCurrent = idx === currentIndex;
-                          const isDone = (answers[q.uid] ?? []).length > 0;
+                          const isDone = isQuestionAnswered(q);
                           return (
                             <button
                               key={q.uid}
